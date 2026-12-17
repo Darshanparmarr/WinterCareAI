@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +23,13 @@ class Settings(BaseSettings):
     # Required: signs login tokens. No default on purpose, so a missing secret fails loudly.
     secret_key: str = Field(min_length=32)
     access_token_expire_minutes: int = Field(default=480, ge=5, le=60 * 24 * 7)
+
+    # Where the AI engine runs. "local": in this process. "lambda": the AWS Lambda function
+    # served by `sam local start-api` (aws/README.md); if it cannot be used, the backend falls
+    # back to the in-process engine and reports it.
+    ai_engine: Literal["local", "lambda"] = "local"
+    ai_lambda_url: str = "http://127.0.0.1:3000"
+    ai_lambda_timeout_seconds: float = Field(default=10, gt=0, le=60)
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

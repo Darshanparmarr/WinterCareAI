@@ -32,7 +32,13 @@ def request_named(overview, title_start):
 def test_matching_reproduces_the_worked_example_and_ranks_requests(client, db, demo):
     admin = demo("admin")
     run = client.post("/api/matching/run", headers=admin).json()
-    assert run == {"requests_analysed": 2, "recommendations": 3, "units_recommended": 45, "units_unmet": 30}
+    assert run == {
+        "requests_analysed": 2,
+        "recommendations": 3,
+        "units_recommended": 45,
+        "units_unmet": 30,
+        "engine_run": {"runtime": "local", "note": None},
+    }
 
     overview = client.get("/api/matching", headers=admin).json()
     # The critical Leh request outranks the high-priority Shimla one.

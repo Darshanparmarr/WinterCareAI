@@ -13,7 +13,7 @@ Safety rules:
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.ai.matching import Lot, Need, recommend
+from app.ai.matching import Lot, Need
 from app.ai.policy import condition_problem
 from app.database.base import utcnow
 from app.models import AIRecommendation, DistributionRecord, Donation, DonationItem, ReliefRequest, RequestItem, User
@@ -26,6 +26,7 @@ from app.core.enums import (
     RequestStatus,
     UserRole,
 )
+from app.services import ai_engine
 from app.services.ai_analysis import (
     MATCHABLE_DONATION_STATUSES,
     as_utc,
@@ -59,18 +60,11 @@ def _requests(db: Session, statuses, organization_id: int | None = None) -> list
 
 
 def run_matching(db: Session, admin: User) -> dict:
-    """Re-analyse priorities and generate fresh recommendations for every open request."""
-    items = matchable_items(db)
-    stock = eligible_stock(items)
-    requests = _requests(db, OPEN_REQUEST_STATUSES)
-    for request in requests:
-        refresh_priority(request, stock)
+    """Re-analyse priorities and generate fresh recommendations for every open request.
 
-    db.execute(
-        update(AIRecommendation)
-        .where(AIRecommendation.status == RecommendationStatus.PENDING)
-        .values(status=RecommendationStatus.SUPERSEDED)
-    )
+    All reads and the engine call happen before the first write, so no database write lock
+    is held while the engine runs (with AI_ENGINE=lambda it is an HTTP call).
+    """
     blocked = frozenset(
         (request_item_id, donation_item_id)
         for request_item_id, donation_item_id in db.execute(
@@ -79,6 +73,11 @@ def run_matching(db: Session, admin: User) -> dict:
             )
         )
     )
+    items = matchable_items(db)
+    stock = eligible_stock(items)
+    requests = _requests(db, OPEN_REQUEST_STATUSES)
+    for request in requests:
+        refresh_priority(request, stock)
 
     needs = [
         Need(
@@ -110,8 +109,13 @@ def run_matching(db: Session, admin: User) -> dict:
         )
         for item in items
     ]
-    results = recommend(needs, lots, blocked)
+    results, engine = ai_engine.recommend_matches(needs, lots, blocked)
 
+    db.execute(
+        update(AIRecommendation)
+        .where(AIRecommendation.status == RecommendationStatus.PENDING)
+        .values(status=RecommendationStatus.SUPERSEDED)
+    )
     summaries: dict[int, list[dict]] = {}
     for result in results:
         for proposal in result.proposals:
@@ -145,6 +149,7 @@ def run_matching(db: Session, admin: User) -> dict:
             "items": lines,
             "recommended": sum(line["recommended"] for line in lines),
             "unmet": sum(line["unmet"] for line in lines),
+            "engine_run": engine.as_dict(),
         }
         request.ai_matched_at = now
     db.commit()
@@ -154,6 +159,7 @@ def run_matching(db: Session, admin: User) -> dict:
         "recommendations": sum(len(r.proposals) for r in results),
         "units_recommended": sum(p.quantity for r in results for p in r.proposals),
         "units_unmet": sum(r.unmet for r in results),
+        "engine_run": engine.as_dict(),
     }
 
 
@@ -272,9 +278,10 @@ def matching_overview(db: Session, user: User) -> dict:
     ]
 
     open_rows = [r for r in request_rows if r["status"] in OPEN_REQUEST_STATUSES]
-    matched_times = [r["matched_at"] for r in request_rows if r["matched_at"]]
+    latest = max((r for r in request_rows if r["matched_at"]), key=lambda r: as_utc(r["matched_at"]), default=None)
     return {
-        "last_run_at": max(matched_times, key=as_utc) if matched_times else None,
+        "last_run_at": latest["matched_at"] if latest else None,
+        "last_run_engine": (latest["match_summary"] or {}).get("engine_run") if latest else None,
         "stats": {
             "open_requests": len(open_rows),
             "pending_recommendations": len(pending),

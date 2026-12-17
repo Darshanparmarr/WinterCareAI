@@ -39,6 +39,19 @@ class ClassificationCheck(BaseModel):
     message: str
 
 
+class EngineRunOut(BaseModel):
+    runtime: str = Field(description="local (in the backend) | aws-lambda (the Lambda function, run by AWS SAM)")
+    note: str | None = Field(default=None, description="Why the Lambda was not used, when it fell back.")
+
+
+class EngineStatusOut(BaseModel):
+    mode: str = Field(description="local | aws-lambda, from the AI_ENGINE setting")
+    engine: str
+    lambda_url: str | None
+    lambda_reachable: bool | None
+    detail: str | None
+
+
 class ClassificationOut(BaseModel):
     engine: str
     status: str = Field(description="parsed | consistent | review | unclear")
@@ -48,6 +61,7 @@ class ClassificationOut(BaseModel):
     overall_condition: ItemCondition | None
     warnings: list[str]
     checks: list[ClassificationCheck]
+    engine_run: EngineRunOut | None = None
 
 
 # --- Shared pieces -------------------------------------------------------------------
@@ -172,6 +186,7 @@ class MatchingStats(BaseModel):
 
 class MatchingOverviewOut(BaseModel):
     last_run_at: UtcDatetime | None
+    last_run_engine: EngineRunOut | None = None
     stats: MatchingStats
     stock: list[StockLine]
     requests: list[MatchingRequestOut]
@@ -182,6 +197,7 @@ class MatchingRunOut(BaseModel):
     recommendations: int
     units_recommended: int
     units_unmet: int
+    engine_run: EngineRunOut
 
 
 # --- Distribution and volunteer tasks -------------------------------------------------

@@ -27,6 +27,12 @@ export async function approveAllForRequest(requestId) {
   return data
 }
 
+/** Admins: where the AI engine runs (built-in or the AWS Lambda run by SAM) and whether it answers. */
+export async function getEngineStatus() {
+  const { data } = await api.get('/ai/engine')
+  return data
+}
+
 /** Structure a free-text donation description (nothing is stored). */
 export async function classifyDescription(description) {
   const { data } = await api.post('/ai/classify', { description })

@@ -70,6 +70,27 @@ The first `sam local` command downloads the public Lambda Python image (about 80
 account needed). On bash or zsh, the commands are the same apart from the environment
 variable syntax and quoting.
 
+## Use it from the app
+
+By default the backend runs the engine in-process. To make the app use the Lambda instead,
+keep `sam local start-api --port 3000` running and start the backend with:
+
+```powershell
+cd backend
+$env:AI_ENGINE = 'lambda'          # or set AI_ENGINE=lambda in backend/.env
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+AI matching and the donation form's "Fill items from description" then call the Lambda. The
+AI matching page shows where the engine runs ("AWS Lambda via SAM local · connected") and
+which runtime produced the last run.
+
+Before any result from the Lambda is used, the backend checks it: the same engine version,
+every open need covered, and no proposal beyond a request's need or a donation's stock. If the
+Lambda is not running, times out or answers with anything unexpected, the backend falls back
+to the built-in engine and the page says why. Approving a recommendation is the same either way:
+an administrator decides, and the database's conditional updates reserve the stock.
+
 ## What the sample events show
 
 | Event            | Result                                                                                       |

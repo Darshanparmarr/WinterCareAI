@@ -1,5 +1,6 @@
 import { Boxes, ClipboardList, Hourglass, PackageCheck, Scale, ShieldCheck, Sparkles } from 'lucide-react'
 import { useState } from 'react'
+import EngineStatus from '../../../components/ai/EngineStatus'
 import ConfirmDialog from '../../../components/app/ConfirmDialog'
 import Alert from '../../../components/ui/Alert'
 import Button from '../../../components/ui/Button'
@@ -11,6 +12,7 @@ import { useApiResource } from '../../../hooks/useApiResource'
 import {
   approveAllForRequest,
   approveRecommendation,
+  getEngineStatus,
   getMatchingOverview,
   rejectRecommendation,
   runMatching,
@@ -18,6 +20,11 @@ import {
 import { getErrorMessage } from '../../../utils/errors'
 import { formatDateTime } from '../../../utils/format'
 import MatchRequestCard from './MatchRequestCard'
+
+const RUNTIME_LABELS = {
+  'aws-lambda': 'AWS Lambda (run locally with AWS SAM)',
+  local: 'the built-in engine',
+}
 
 const SCORING = [
   { label: 'Quantity fit', max: 30, text: 'How much of the remaining need one donation covers.' },
@@ -117,6 +124,8 @@ function MethodPanel() {
 /** /app/matching for admins: the AI matching dashboard. */
 export default function AdminMatching() {
   const { data, error, loading, reload } = useApiResource(getMatchingOverview, 'matching-overview')
+  // Separate request: in Lambda mode it pings the Lambda, which must not delay the page.
+  const { data: engineStatus } = useApiResource(getEngineStatus, 'ai-engine-status')
   const [running, setRunning] = useState(false)
   const [busyKey, setBusyKey] = useState(null)
   const [feedback, setFeedback] = useState(null)
@@ -129,9 +138,11 @@ export default function AdminMatching() {
     try {
       const result = await runMatching()
       const unmet = result.units_unmet ? ` ${result.units_unmet} requested items have no suitable stock yet.` : ''
+      const run = result.engine_run
+      const where = run.runtime === 'aws-lambda' ? ' Computed by the AWS Lambda function (run locally with AWS SAM).' : ''
       setFeedback({
-        tone: 'success',
-        text: `Analysed ${result.requests_analysed} open requests: ${result.recommendations} recommendations covering ${result.units_recommended} items.${unmet}`,
+        tone: run.note ? 'warning' : 'success',
+        text: `Analysed ${result.requests_analysed} open requests: ${result.recommendations} recommendations covering ${result.units_recommended} items.${unmet}${where}${run.note ? ` ${run.note}` : ''}`,
       })
       reload()
     } catch (err) {
@@ -175,9 +186,18 @@ export default function AdminMatching() {
           </Button>
         }
       />
-      <p className="mt-3 text-xs text-charcoal-500">
-        {data?.last_run_at ? `Last run ${formatDateTime(data.last_run_at)}` : 'AI matching has not run yet.'}
-      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-charcoal-500">
+        <EngineStatus status={engineStatus} />
+        <span>
+          {data?.last_run_at
+            ? `Last run ${formatDateTime(data.last_run_at)}${
+                data.last_run_engine ? ` on ${RUNTIME_LABELS[data.last_run_engine.runtime] ?? data.last_run_engine.runtime}` : ''
+              }`
+            : 'AI matching has not run yet.'}
+        </span>
+      </div>
+      {/* After a reload; right after a run the feedback message already says this. */}
+      {data?.last_run_engine?.note && !feedback && <p className="mt-1.5 text-xs text-amber-800">{data.last_run_engine.note}</p>}
 
       <div className="mt-5 space-y-4">
         {feedback && (
