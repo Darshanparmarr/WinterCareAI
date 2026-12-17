@@ -26,7 +26,7 @@ from app.core.enums import (
     RequestStatus,
     UserRole,
 )
-from app.services import ai_engine
+from app.services import ai_engine, weather
 from app.services.ai_analysis import (
     MATCHABLE_DONATION_STATUSES,
     as_utc,
@@ -62,9 +62,11 @@ def _requests(db: Session, statuses, organization_id: int | None = None) -> list
 def run_matching(db: Session, admin: User) -> dict:
     """Re-analyse priorities and generate fresh recommendations for every open request.
 
-    All reads and the engine call happen before the first write, so no database write lock
-    is held while the engine runs (with AI_ENGINE=lambda it is an HTTP call).
+    All reads, the forecast and the engine call happen before the first write, so no database
+    write lock is held during a network call (the forecast with WEATHER=live, the engine with
+    AI_ENGINE=lambda).
     """
+    outlook = weather.get_outlook()
     blocked = frozenset(
         (request_item_id, donation_item_id)
         for request_item_id, donation_item_id in db.execute(
@@ -77,7 +79,7 @@ def run_matching(db: Session, admin: User) -> dict:
     stock = eligible_stock(items)
     requests = _requests(db, OPEN_REQUEST_STATUSES)
     for request in requests:
-        refresh_priority(request, stock)
+        refresh_priority(request, stock, outlook.forecast_for(request.city))
 
     needs = [
         Need(

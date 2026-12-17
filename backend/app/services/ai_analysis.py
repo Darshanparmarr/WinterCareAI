@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.ai.classifier import classify_donation
+from app.ai.coldwave import Forecast
 from app.ai.policy import condition_problem
 from app.ai.priority import PriorityInput, analyse_priority
 from app.database.base import utcnow
@@ -56,8 +57,9 @@ def classify(donation: Donation) -> None:
     )
 
 
-def refresh_priority(request: ReliefRequest, stock: dict[ItemCategory, int]) -> None:
-    """(Re)compute the AI priority analysis from current needs and stock."""
+def refresh_priority(request: ReliefRequest, stock: dict[ItemCategory, int], forecast: Forecast | None) -> None:
+    """(Re)compute the AI priority analysis from current needs, stock and the city's forecast
+    (from app/services/weather.py; None when no forecast is in use)."""
     result = analyse_priority(
         PriorityInput(
             urgency=request.urgency,
@@ -68,6 +70,7 @@ def refresh_priority(request: ReliefRequest, stock: dict[ItemCategory, int]) -> 
             requested={item.category: item.quantity_requested for item in request.items},
             remaining={item.category: item.quantity_remaining for item in request.items},
             eligible_stock=stock,
+            forecast=forecast,
         )
     )
     request.ai_priority_score = result["score"]

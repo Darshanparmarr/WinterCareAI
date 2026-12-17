@@ -7,13 +7,14 @@ used with `sam local invoke` against the real Lambda runtime.
 import base64
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
 from app.ai import ENGINE_VERSION, lambda_handler
 from app.ai.lambda_handler import handler
+from app.ai.coldwave import Forecast, Night
 from app.ai.matching import Lot, Need, recommend
 from app.ai.priority import PriorityInput, analyse_priority
 from app.core.enums import ItemCategory, ItemCondition, Urgency
@@ -69,11 +70,20 @@ def test_priority_sample_matches_the_engine_called_directly():
             requested={ItemCategory.THERMAL_WEAR: 30, ItemCategory.GLOVES: 25},
             remaining={ItemCategory.THERMAL_WEAR: 30, ItemCategory.GLOVES: 25},
             eligible_stock={ItemCategory.THERMAL_WEAR: 25},
+            forecast=Forecast(
+                "live",
+                tuple(
+                    Night(date(2026, 12, 17 + i), low)
+                    for i, low in enumerate((-12.5, -13.8, -16.0, -19.2, -21.0, -20.4, -17.0))
+                ),
+            ),
         ),
         now=datetime(2026, 12, 17, 10, tzinfo=UTC),
     )
     assert body == expected
     assert body["level"] == "critical"
+    assert body["cold_outlook"]["level"] == "severe_cold_wave"
+    assert body["cold_outlook"]["spell"] == {"start": "2026-12-20", "end": "2026-12-22", "nights": 3, "low_c": -21.0}
     assert body["human_review"] == "required"
     assert sum(f["max_points"] for f in body["factors"]) == 100
 
@@ -236,3 +246,40 @@ def test_template_points_at_the_handler_and_staged_code():
     assert re.search(r"^\s+Runtime: python3\.13$", template, re.M)
     routes = set(re.findall(r"Path: (/\w+)\s+Method: (\w+)", template))
     assert routes == {(f"/{route}", method) for method, route in lambda_handler.ROUTES}
+
+
+def priority_body(**forecast) -> dict:
+    body = json.loads(sample("priority.json")["body"])
+    body["forecast"] = forecast
+    return body
+
+
+@pytest.mark.parametrize(
+    ("forecast", "message"),
+    [
+        ({"source": "guess", "nights": []}, "forecast.source must be one of: live, demo."),
+        ({"source": "live"}, "forecast.nights is required."),
+        ({"source": "live", "nights": [{"date": "19-12-2026", "low_c": 1}]}, "forecast.nights[0].date must be a date such as 2026-12-19."),
+        ({"source": "live", "nights": [{"date": "2026-12-19", "low_c": "cold"}]}, "forecast.nights[0].low_c must be a number from -90 to 60."),
+        (
+            {"source": "live", "nights": [{"date": "2026-12-19", "low_c": 1}, {"date": "2026-12-19", "low_c": 2}]},
+            "forecast.nights lists the same date twice.",
+        ),
+        (
+            {"source": "live", "nights": [{"date": f"2026-12-{d:02d}", "low_c": 1} for d in range(1, 18)]},
+            "forecast.nights may hold at most 16 entries.",
+        ),
+    ],
+)
+def test_invalid_forecast_returns_readable_400(forecast, message):
+    status, body = call(http_event("POST", "/priority", priority_body(**forecast)))
+    assert status == 400
+    assert body == {"error": message}
+
+
+def test_priority_without_a_forecast_uses_typical_lows():
+    payload = json.loads(sample("priority.json")["body"])
+    del payload["forecast"]
+    status, body = call(http_event("POST", "/priority", payload))
+    assert status == 200
+    assert body["cold_outlook"] is None

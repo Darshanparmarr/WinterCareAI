@@ -2,6 +2,7 @@ import { ClipboardList } from 'lucide-react'
 import { useState } from 'react'
 import PriorityBadge from '../../../components/ai/PriorityBadge'
 import PriorityDetails from '../../../components/ai/PriorityDetails'
+import ColdWaveBadge from '../../../components/weather/ColdWaveBadge'
 import ItemChips from '../../../components/app/ItemChips'
 import ReasonDialog from '../../../components/app/ReasonDialog'
 import Alert from '../../../components/ui/Alert'
@@ -108,6 +109,7 @@ export default function AdminRequests() {
                   </Td>
                   <Td className="min-w-64">
                     <PriorityBadge score={request.ai_priority_score} level={request.ai_priority_level} />
+                    <ColdWaveBadge outlook={request.ai_priority_factors?.cold_outlook} showDates={false} className="mt-1.5" />
                     <PriorityDetails priority={request.ai_priority_factors} className="mt-2" />
                   </Td>
                   <Td className="min-w-52">

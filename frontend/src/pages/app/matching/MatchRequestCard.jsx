@@ -7,6 +7,7 @@ import Badge from '../../../components/ui/Badge'
 import Button from '../../../components/ui/Button'
 import Card from '../../../components/ui/Card'
 import StatusBadge, { UrgencyBadge } from '../../../components/ui/StatusBadge'
+import ColdWaveBadge from '../../../components/weather/ColdWaveBadge'
 import { useMeta } from '../../../hooks/useMeta'
 import { cn } from '../../../utils/cn'
 import { formatDate, formatDateTime, formatKm } from '../../../utils/format'
@@ -211,6 +212,7 @@ export default function MatchRequestCard({ request, rank, readOnly = false, busy
           <div className="flex flex-wrap items-center gap-2">
             {readOnly && <StatusBadge status={request.status} />}
             <UrgencyBadge urgency={request.urgency} />
+            <ColdWaveBadge outlook={priority?.cold_outlook} />
             <PriorityBadge score={priority?.score} level={priority?.level} />
           </div>
         </div>

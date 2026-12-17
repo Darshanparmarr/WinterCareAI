@@ -4,10 +4,12 @@ Rule-based and scoring algorithms written as pure functions (no database access)
 one can be unit-tested on its own and explained factor by factor:
 
 - classifier: free-text donation description -> structured items, conditions, consistency checks
-- priority:   relief request -> priority score 0-100, level, weighted factors and caveats
+- coldwave:   night-time low forecast -> cold-wave outlook by IMD's criteria (Cold-Wave Radar)
+- priority:   relief request (+ its city's forecast) -> priority score 0-100, level, factors, caveats
 - matching:   open needs + available stock -> ranked, explained allocation recommendations
 
 The AI only recommends. Every allocation is approved by a human administrator.
 """
 
-ENGINE_VERSION = "rules-v1"
+# rules-v2: the priority's winter factor uses the cold-wave forecast (coldwave.py).
+ENGINE_VERSION = "rules-v2"

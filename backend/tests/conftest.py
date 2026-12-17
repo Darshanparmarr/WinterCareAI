@@ -5,6 +5,8 @@ import os
 # Must be set before the app is imported (settings are read at import time).
 os.environ["SECRET_KEY"] = "pytest-only-secret-key-0123456789-abcdefghijklmnop"
 os.environ["DATABASE_URL"] = "sqlite://"
+# No forecast unless a test asks for one: no network calls, and priorities use typical lows.
+os.environ["WEATHER"] = "off"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from sqlalchemy import select
 
+from app.ai import ENGINE_VERSION
 from app.ai.lambda_handler import handler as lambda_handler
 from app.core.config import get_settings
 from app.models import User
@@ -107,7 +108,7 @@ def test_local_mode_is_the_default(client, admin):
     run = client.post("/api/matching/run", headers=admin).json()
     assert run["engine_run"] == {"runtime": "local", "note": None}
     assert client.get("/api/ai/engine", headers=admin).json() == {
-        "mode": "local", "engine": "rules-v1", "lambda_url": None, "lambda_reachable": None, "detail": None,
+        "mode": "local", "engine": ENGINE_VERSION, "lambda_url": None, "lambda_reachable": None, "detail": None,
     }
 
 

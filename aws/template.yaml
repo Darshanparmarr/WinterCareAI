@@ -18,7 +18,7 @@ Resources:
   AiEngineFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Description: WinterCare AI engine (rules-v1). It only recommends; a human approves every allocation.
+      Description: WinterCare AI engine (rules-v2). It only recommends; a human approves every allocation.
       # Staged by aws/stage_engine.py: the engine's own modules from backend/app, standard library only.
       CodeUri: .build/engine/
       Handler: app.ai.lambda_handler.handler

@@ -1,10 +1,10 @@
-import { ArrowRight, Info } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
-import Card from '../../components/ui/Card'
 import PageHeader from '../../components/ui/PageHeader'
+import ColdWaveRadar from '../../components/weather/ColdWaveRadar'
 import { useAuth } from '../../hooks/useAuth'
 import { forRole, sectionsFor } from '../../utils/navigation'
-import { ROLE_META } from '../../utils/roles'
+import { ROLE_META, ROLES } from '../../utils/roles'
 
 function greeting(date = new Date()) {
   const hour = date.getHours()
@@ -49,15 +49,9 @@ export default function DashboardPage() {
         })}
       </div>
 
-      <Card className="mt-8 flex items-start gap-4 border-dashed bg-transparent p-6 shadow-none">
-        <Info className="mt-0.5 size-5 shrink-0 text-frost-700" aria-hidden="true" />
-        <div>
-          <p className="font-medium text-charcoal-900">Your live summary will appear here</p>
-          <p className="mt-1 text-sm text-charcoal-500">
-            Counts, statuses and recent activity show up as soon as you start using your workspace.
-          </p>
-        </div>
-      </Card>
+      <div className="mt-8">
+        <ColdWaveRadar isAdmin={user.role === ROLES.ADMIN} />
+      </div>
     </>
   )
 }

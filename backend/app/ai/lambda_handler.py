@@ -4,7 +4,8 @@ Serves the same rule-based engine the FastAPI backend uses, behind an HTTP API:
 
     GET  /health    engine name and version
     POST /classify  donation description (+ optional item lines) -> items, conditions, checks
-    POST /priority  relief request -> priority score with explained factors and caveats
+    POST /priority  relief request (+ optional night-time forecast) -> priority score with
+                    explained factors, caveats and the cold-wave outlook
     POST /match     open needs + available stock -> ranked, explained recommendations
 
 The engine is pure functions and this module uses only the standard library, so the Lambda
@@ -20,10 +21,11 @@ import json
 import logging
 import time
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from app.ai import ENGINE_VERSION
 from app.ai.classifier import classify_donation
+from app.ai.coldwave import SOURCES, Forecast, Night
 from app.ai.matching import Lot, Need, recommend
 from app.ai.priority import PriorityInput, analyse_priority
 from app.core.enums import CATEGORY_LABELS, ItemCategory, ItemCondition, Urgency
@@ -34,6 +36,7 @@ logger.setLevel(logging.INFO)
 MAX_DESCRIPTION = 1000
 MAX_LINES = 50  # item lines in one classify or priority call
 MAX_RECORDS = 1000  # needs or lots in one match call
+MAX_NIGHTS = 16  # forecast nights in one priority call (Open-Meteo forecasts up to 16 days)
 
 
 class BadRequest(ValueError):
@@ -87,6 +90,15 @@ def _timestamp(value, name: str) -> datetime:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+def _date(value, name: str) -> date:
+    if not isinstance(value, str):
+        raise BadRequest(f"{name} must be a date such as 2026-12-19.")
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise BadRequest(f"{name} must be a date such as 2026-12-19.") from None
+
+
 def _list(value, name: str, maximum: int) -> list:
     if not isinstance(value, list):
         raise BadRequest(f"{name} must be a list.")
@@ -99,6 +111,28 @@ def _object(value, name: str) -> dict:
     if not isinstance(value, dict):
         raise BadRequest(f"{name} must be an object.")
     return value
+
+
+def _forecast(value) -> Forecast | None:
+    """{"source": "live" | "demo", "nights": [{"date": "2026-12-19", "low_c": 1.8}, ...]} or absent."""
+    if value is None:
+        return None
+    data = _object(value, "forecast")
+    source = _field(data, "source", "forecast")
+    if source not in SOURCES:
+        raise BadRequest(f"forecast.source must be one of: {', '.join(SOURCES)}.")
+    nights = []
+    for i, raw in enumerate(_list(_field(data, "nights", "forecast"), "forecast.nights", MAX_NIGHTS)):
+        night, at = _object(raw, f"forecast.nights[{i}]"), f"forecast.nights[{i}]"
+        nights.append(
+            Night(
+                date=_date(_field(night, "date", at), f"{at}.date"),
+                low_c=_number(_field(night, "low_c", at), f"{at}.low_c", minimum=-90, maximum=60),
+            )
+        )
+    if len({night.date for night in nights}) != len(nights):
+        raise BadRequest("forecast.nights lists the same date twice.")
+    return Forecast(source=source, nights=tuple(nights))
 
 
 # --- Routes ---------------------------------------------------------------------------
@@ -130,7 +164,8 @@ def priority(body: dict) -> dict:
     """Relief request -> priority analysis.
 
     {"urgency", "people_affected"?, "city", "submitted_at", "description",
-     "items": [{"category", "requested", "remaining"?}], "eligible_stock": {category: n}?, "as_of"?}
+     "items": [{"category", "requested", "remaining"?}], "eligible_stock": {category: n}?, "as_of"?,
+     "forecast": {"source": "live" | "demo", "nights": [{"date", "low_c"}]}?}
     """
     urgency = _enum(Urgency, _field(body, "urgency"), "urgency")
     people = body.get("people_affected")
@@ -167,6 +202,7 @@ def priority(body: dict) -> dict:
         requested=requested,
         remaining=remaining,
         eligible_stock=stock,
+        forecast=_forecast(body.get("forecast")),
     )
     as_of = _timestamp(body["as_of"], "as_of") if body.get("as_of") else None
     return analyse_priority(data, now=as_of)

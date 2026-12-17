@@ -31,6 +31,14 @@ class Settings(BaseSettings):
     ai_lambda_url: str = "http://127.0.0.1:3000"
     ai_lambda_timeout_seconds: float = Field(default=10, gt=0, le=60)
 
+    # Cold-Wave Radar forecasts (app/services/weather.py). "live": Open-Meteo's free forecast
+    # API (no key, non-commercial use, data under CC BY 4.0), with typical January lows as the
+    # fallback. "demo": the bundled demo cold-wave scenario, labelled as such. "off": no forecast.
+    weather: Literal["live", "demo", "off"] = "off"
+    weather_api_url: str = "https://api.open-meteo.com/v1/forecast"
+    weather_timeout_seconds: float = Field(default=8, gt=0, le=30)
+    weather_cache_minutes: int = Field(default=60, ge=1, le=24 * 60)
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",

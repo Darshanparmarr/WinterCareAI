@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import Logo from '../components/brand/Logo'
 import ScrollToTop from '../components/layout/ScrollToTop'
+import ColdWaveTicker from '../components/weather/ColdWaveTicker'
 import { useAuth } from '../hooks/useAuth'
 import { cn } from '../utils/cn'
 import { forRole, sectionsFor } from '../utils/navigation'
@@ -150,6 +151,8 @@ export default function AppLayout() {
           <Logo to="/app" />
           <span className="size-10" aria-hidden="true" />
         </header>
+
+        <ColdWaveTicker />
 
         <main id="main" className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-10">
           <Outlet />

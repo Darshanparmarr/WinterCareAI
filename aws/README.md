@@ -14,7 +14,8 @@ open-source **AWS SAM CLI**.
 ```
 backend/app/ai/          the engine: pure Python functions, standard library only
   classifier.py          free-text donation -> items, quantities, conditions, checks
-  priority.py            relief request -> score 0-100 with explained factors
+  coldwave.py            night-time low forecast -> cold-wave outlook by IMD's criteria
+  priority.py            relief request (+ its city's forecast) -> score 0-100 with explained factors
   matching.py            needs + stock -> ranked, explained recommendations
   lambda_handler.py      Lambda entry point: HTTP event -> engine -> JSON response
 aws/
@@ -24,7 +25,7 @@ aws/
 ```
 
 The FastAPI backend and the Lambda function run **the same engine code**. The Lambda package
-holds only the engine's 11 source files (about 55 KB), with no web framework, database layer,
+holds only the engine's 12 source files (about 67 KB), with no web framework, database layer,
 `.env` or database file. `stage_engine.py` proves this before every build: it imports the staged
 package with site-packages disabled, so any third-party import fails the build.
 
@@ -32,7 +33,7 @@ package with site-packages disabled, so any third-party import fails the build.
 | ---------------- | ------------------------------------------------------ | ---------------------------------------- |
 | `GET /health`    | none                                                   | engine name and version                  |
 | `POST /classify` | `description`, optional `items` the donor listed       | items, conditions, consistency checks    |
-| `POST /priority` | urgency, people affected, city, dates, items, stock    | score, level, six factors, caveats       |
+| `POST /priority` | urgency, people affected, city, dates, items, stock, optional `forecast` | score, level, six factors, caveats, cold-wave outlook |
 | `POST /match`    | open `needs`, available `lots`, optional `blocked_pairs` | recommendations, unmet quantity, exclusions |
 
 Every response that ranks or scores says `"human_review": "required"`. The engine only
@@ -95,9 +96,9 @@ an administrator decides, and the database's conditional updates reserve the sto
 
 | Event            | Result                                                                                       |
 | ---------------- | -------------------------------------------------------------------------------------------- |
-| `health.json`    | `200`, `rules-v1`                                                                            |
+| `health.json`    | `200`, `rules-v2`                                                                            |
 | `classify.json`  | `review`: the description mentions 10 pairs of socks that are missing from the item list     |
-| `priority.json`  | `81/100`, critical: reported critical, extreme cold in Leh, 60 people affected               |
+| `priority.json`  | `81/100`, critical: reported critical, severe cold wave forecast in Leh (IMD criteria met 3 nights in a row), 60 people affected |
 | `match.json`     | Shimla shelter's 20 blankets: 15 from donation 1 (4 km) + 5 from donation 2 (9 km). Leh: 25 new thermal sets; 5 used sets held back by the hygiene rule |
 | `invalid.json`   | `400`: `urgency must be one of: low, medium, high, critical.`                                |
 

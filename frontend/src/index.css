@@ -30,6 +30,17 @@
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+
+  /* Cold-Wave Radar ticker: the strip holds two copies of its content and slides by one. */
+  --animate-ticker: ticker 40s linear infinite;
+  @keyframes ticker {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
 }
 
 @layer base {
