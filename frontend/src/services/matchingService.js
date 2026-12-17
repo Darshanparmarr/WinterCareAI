@@ -1,0 +1,34 @@
+import api from './api'
+
+/** Admins: open requests ranked by AI priority. Organizations: their own requests. */
+export async function getMatchingOverview() {
+  const { data } = await api.get('/matching')
+  return data
+}
+
+export async function runMatching() {
+  const { data } = await api.post('/matching/run')
+  return data
+}
+
+export async function approveRecommendation(id) {
+  const { data } = await api.post(`/matching/recommendations/${id}/approve`)
+  return data
+}
+
+export async function rejectRecommendation(id) {
+  const { data } = await api.post(`/matching/recommendations/${id}/reject`)
+  return data
+}
+
+/** Approve every pending recommendation for one request (all or nothing). */
+export async function approveAllForRequest(requestId) {
+  const { data } = await api.post(`/matching/requests/${requestId}/approve`)
+  return data
+}
+
+/** Structure a free-text donation description (nothing is stored). */
+export async function classifyDescription(description) {
+  const { data } = await api.post('/ai/classify', { description })
+  return data
+}

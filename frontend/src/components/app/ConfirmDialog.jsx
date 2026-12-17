@@ -5,7 +5,15 @@ import Button from '../ui/Button'
 import Modal from '../ui/Modal'
 
 /** "Are you sure?" dialog that runs `onConfirm()` and shows any error it raises. */
-export default function ConfirmDialog({ open, onClose, title, message, confirmLabel = 'Confirm', onConfirm }) {
+export default function ConfirmDialog({
+  open,
+  onClose,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Keep it',
+  onConfirm,
+}) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -34,7 +42,7 @@ export default function ConfirmDialog({ open, onClose, title, message, confirmLa
         <p className="text-sm leading-relaxed text-charcoal-700">{message}</p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={close}>
-            Keep it
+            {cancelLabel}
           </Button>
           <Button variant="dark" onClick={confirm} disabled={busy}>
             {busy ? 'Working…' : confirmLabel}

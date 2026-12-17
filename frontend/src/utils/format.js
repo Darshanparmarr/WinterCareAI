@@ -23,3 +23,8 @@ export function statusLabel(status) {
 export function formatNumber(value) {
   return new Intl.NumberFormat('en-IN').format(value)
 }
+
+/** 4.04 -> "4.0 km"; 0.2 -> "under 1 km" */
+export function formatKm(km) {
+  return km < 1 ? 'under 1 km' : `${km.toFixed(1)} km`
+}

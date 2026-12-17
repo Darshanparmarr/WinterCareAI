@@ -2,8 +2,8 @@ import { CircleX, MapPin, ShieldCheck, Sparkles } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import Badge from '../ui/Badge'
 
-// Static illustration of a matching result (the "20 blankets" worked example).
-// The real, computed recommendations come from the AI matching engine in Phase 4.
+// Static illustration of a matching result (the "20 blankets" worked example) for the
+// landing page. Real recommendations come from the AI matching engine (/app/matching).
 const MATCHES = [
   { id: 'A', items: '15 blankets', condition: 'Good', distance: '4 km', score: 94, allocate: 15 },
   { id: 'B', items: '10 blankets', condition: 'Like new', distance: '9 km', score: 82, allocate: 5 },

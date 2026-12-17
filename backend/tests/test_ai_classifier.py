@@ -25,6 +25,9 @@ def parsed(text):
         ("Blankets x 10", [("blanket", 10, None)]),
         # Each item keeps its own condition; nothing is guessed when conditions are mixed.
         ("2 new jackets and 3 old blankets", [("jacket", 2, "new"), ("blanket", 3, "fair")]),
+        # A condition written after its item stays with that item, not the next one.
+        ("12 woollen caps, brand new, and 3 blankets in good condition", [("woollen_cap", 12, "new"), ("blanket", 3, "good")]),
+        ("10 blankets, good condition, and 5 sweaters, like new", [("blanket", 10, "good"), ("sweater", 5, "like_new")]),
         # Vague amounts are left unknown rather than invented.
         ("A few blankets for 5 years old kids", [("blanket", None, None)]),
         ("2 boxes of blankets", [("blanket", None, None)]),

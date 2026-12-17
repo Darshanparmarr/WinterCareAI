@@ -11,6 +11,7 @@ import PageHeader from '../../../components/ui/PageHeader'
 import StatTile from '../../../components/ui/StatTile'
 import StatusBadge from '../../../components/ui/StatusBadge'
 import { useApiResource } from '../../../hooks/useApiResource'
+import { useMeta } from '../../../hooks/useMeta'
 import { cancelDonation, listDonations } from '../../../services/donationService'
 import { cn } from '../../../utils/cn'
 import { getErrorMessage } from '../../../utils/errors'
@@ -58,6 +59,7 @@ function DonationTracker({ status }) {
 }
 
 function DonationCard({ donation, onCancel }) {
+  const { labels } = useMeta()
   const canCancel =
     ['PENDING', 'APPROVED'].includes(donation.status) && donation.items.every((item) => item.quantity_allocated === 0)
 
@@ -81,6 +83,27 @@ function DonationCard({ donation, onCancel }) {
       <div className="mt-4">
         <ItemChips items={donation.items} />
       </div>
+
+      {donation.allocations.length > 0 && (
+        <div className="mt-4 rounded-xl bg-emerald-50/70 px-4 py-3">
+          <p className="text-xs font-semibold tracking-wide text-emerald-900 uppercase">Where your donation is going</p>
+          <ul className="mt-2 space-y-1.5">
+            {donation.allocations.map((allocation) => (
+              <li key={allocation.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-charcoal-800">
+                <HandHeart className="size-4 text-emerald-700" aria-hidden="true" />
+                <span>
+                  {allocation.quantity} {(labels.category[allocation.category] ?? allocation.category).toLowerCase()} to{' '}
+                  <span className="font-medium">{allocation.organization_name}</span>, {allocation.city}
+                </span>
+                <StatusBadge status={allocation.status} />
+                {allocation.delivered_at && (
+                  <span className="text-xs text-charcoal-500">{formatDate(allocation.delivered_at)}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {donation.status === 'REJECTED' && (
         <div className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">

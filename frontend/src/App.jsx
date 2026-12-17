@@ -4,10 +4,12 @@ import AppLayout from './layouts/AppLayout'
 import PublicLayout from './layouts/PublicLayout'
 import InventoryPage from './pages/app/admin/InventoryPage'
 import UsersPage from './pages/app/admin/UsersPage'
-import ComingSoonPage from './pages/app/ComingSoonPage'
 import DashboardPage from './pages/app/DashboardPage'
+import DistributionPage from './pages/app/distribution/DistributionPage'
 import DonationsPage from './pages/app/donations/DonationsPage'
+import MatchingPage from './pages/app/matching/MatchingPage'
 import RequestsPage from './pages/app/requests/RequestsPage'
+import TasksPage from './pages/app/tasks/TasksPage'
 import HowItWorksPage from './pages/HowItWorksPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
@@ -15,17 +17,20 @@ import NotFoundPage from './pages/NotFoundPage'
 import RegisterPage from './pages/RegisterPage'
 import { APP_SECTIONS } from './utils/navigation'
 
-// Sections with a real page; the rest show ComingSoonPage until their phase lands.
+// The page for each section in APP_SECTIONS (role-specific pages switch inside).
 const SECTION_PAGES = {
   donations: DonationsPage,
   requests: RequestsPage,
-  users: UsersPage,
+  matching: MatchingPage,
+  tasks: TasksPage,
+  distribution: DistributionPage,
   inventory: InventoryPage,
+  users: UsersPage,
 }
 
 function sectionElement(section) {
   const Page = SECTION_PAGES[section.path]
-  return Page ? <Page /> : <ComingSoonPage section={section} />
+  return <Page />
 }
 
 export default function App() {

@@ -222,11 +222,13 @@ def parse_description(text: str) -> tuple[list[ParsedItem], list[str], ItemCondi
     distinct = {c for _, c in conditions}
     overall: ItemCondition | None = distinct.pop() if len(distinct) == 1 else None
 
-    # Each mention owns the text from the boundary after the previous mention to the next boundary.
+    # Each mention owns the text up to the last boundary before the next mention, so a condition
+    # written after an item ("12 caps, brand new, and 3 blankets") stays with that item.
     splits = [0]
     for previous, mention in zip(mentions, mentions[1:]):
-        boundary = _BOUNDARY_RE.search(text, previous.end, mention.start)
-        splits.append(boundary.start() if boundary else (mention.quantity_start or mention.start))
+        start = mention.quantity_start if mention.quantity_start is not None else mention.start
+        boundaries = list(_BOUNDARY_RE.finditer(text, previous.end, start))
+        splits.append(boundaries[-1].start() if boundaries else start)
     splits.append(len(text))
 
     grouped: dict[tuple[ItemCategory, ItemCondition | None], ParsedItem] = {}

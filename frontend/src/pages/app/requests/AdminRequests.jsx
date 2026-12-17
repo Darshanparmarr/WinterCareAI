@@ -1,5 +1,7 @@
 import { ClipboardList } from 'lucide-react'
 import { useState } from 'react'
+import PriorityBadge from '../../../components/ai/PriorityBadge'
+import PriorityDetails from '../../../components/ai/PriorityDetails'
 import ItemChips from '../../../components/app/ItemChips'
 import ReasonDialog from '../../../components/app/ReasonDialog'
 import Alert from '../../../components/ui/Alert'
@@ -29,7 +31,10 @@ export default function AdminRequests() {
   const [rejectTarget, setRejectTarget] = useState(null)
 
   const requests = data ?? []
-  const visible = filter === 'ALL' ? requests : requests.filter((r) => r.status === filter)
+  // Highest AI priority first, so the most urgent requests are reviewed first.
+  const visible = (filter === 'ALL' ? requests : requests.filter((r) => r.status === filter)).toSorted(
+    (a, b) => (b.ai_priority_score ?? 0) - (a.ai_priority_score ?? 0) || a.id - b.id,
+  )
   const tabs = FILTERS.map((tab) => ({
     ...tab,
     count: tab.value === 'ALL' ? requests.length : requests.filter((r) => r.status === tab.value).length,
@@ -76,6 +81,7 @@ export default function AdminRequests() {
             <tr>
               <Th>Request</Th>
               <Th>Urgency</Th>
+              <Th>AI priority</Th>
               <Th>Items requested</Th>
               <Th>City</Th>
               <Th>Submitted</Th>
@@ -99,6 +105,10 @@ export default function AdminRequests() {
                   </Td>
                   <Td className="whitespace-nowrap">
                     <UrgencyBadge urgency={request.urgency} />
+                  </Td>
+                  <Td className="min-w-64">
+                    <PriorityBadge score={request.ai_priority_score} level={request.ai_priority_level} />
+                    <PriorityDetails priority={request.ai_priority_factors} className="mt-2" />
                   </Td>
                   <Td className="min-w-52">
                     <ItemChips

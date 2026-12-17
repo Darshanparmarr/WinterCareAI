@@ -1,5 +1,6 @@
 import { HandHeart } from 'lucide-react'
 import { useState } from 'react'
+import ClassificationCheck from '../../../components/ai/ClassificationCheck'
 import ItemChips from '../../../components/app/ItemChips'
 import ReasonDialog from '../../../components/app/ReasonDialog'
 import Alert from '../../../components/ui/Alert'
@@ -99,6 +100,9 @@ export default function AdminDonations() {
                 </Td>
                 <Td className="min-w-56">
                   <ItemChips items={donation.items} />
+                  {donation.status === 'PENDING' && (
+                    <ClassificationCheck classification={donation.ai_classification} className="mt-2" />
+                  )}
                 </Td>
                 <Td>{donation.pickup_city}</Td>
                 <Td className="whitespace-nowrap">{formatDate(donation.created_at)}</Td>
