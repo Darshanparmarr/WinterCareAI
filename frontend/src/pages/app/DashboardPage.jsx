@@ -1,0 +1,63 @@
+import { ArrowRight, Info } from 'lucide-react'
+import { Link } from 'react-router'
+import Card from '../../components/ui/Card'
+import PageHeader from '../../components/ui/PageHeader'
+import { useAuth } from '../../hooks/useAuth'
+import { forRole, sectionsFor } from '../../utils/navigation'
+import { ROLE_META } from '../../utils/roles'
+
+function greeting(date = new Date()) {
+  const hour = date.getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+/** Role-aware overview: greeting plus shortcuts into each workspace section. */
+export default function DashboardPage() {
+  const { user } = useAuth()
+  const role = ROLE_META[user.role]
+  const firstName = user.name.split(' ')[0]
+
+  return (
+    <>
+      <PageHeader eyebrow={role.label} title={`${greeting()}, ${firstName}`} description={role.summary} />
+
+      <h2 className="sr-only">Your workspace</h2>
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {sectionsFor(user.role).map((section) => {
+          const Icon = section.icon
+          return (
+            <Link
+              key={section.path}
+              to={`/app/${section.path}`}
+              className="group flex flex-col rounded-2xl border border-cream-300/70 bg-cream-50 p-6 transition hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
+            >
+              <span className="grid size-10 place-items-center rounded-xl bg-amber-100 text-amber-800">
+                <Icon className="size-5" aria-hidden="true" />
+              </span>
+              <h3 className="mt-4 font-semibold text-charcoal-900">{forRole(section.label, user.role)}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-charcoal-500">
+                {forRole(section.description, user.role)}
+              </p>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-orange-700">
+                Open
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </span>
+            </Link>
+          )
+        })}
+      </div>
+
+      <Card className="mt-8 flex items-start gap-4 border-dashed bg-transparent p-6 shadow-none">
+        <Info className="mt-0.5 size-5 shrink-0 text-frost-700" aria-hidden="true" />
+        <div>
+          <p className="font-medium text-charcoal-900">Your live summary will appear here</p>
+          <p className="mt-1 text-sm text-charcoal-500">
+            Counts, statuses and recent activity show up as soon as you start using your workspace.
+          </p>
+        </div>
+      </Card>
+    </>
+  )
+}

@@ -1,55 +1,52 @@
-import { useEffect, useState } from 'react'
-import { CircleCheck, CircleX, LoaderCircle, Snowflake } from 'lucide-react'
-import api from './services/api'
+import { Route, Routes } from 'react-router'
+import RequireAuth from './components/RequireAuth'
+import AppLayout from './layouts/AppLayout'
+import PublicLayout from './layouts/PublicLayout'
+import ComingSoonPage from './pages/app/ComingSoonPage'
+import DashboardPage from './pages/app/DashboardPage'
+import HowItWorksPage from './pages/HowItWorksPage'
+import LandingPage from './pages/LandingPage'
+import LoginPage from './pages/LoginPage'
+import NotFoundPage from './pages/NotFoundPage'
+import RegisterPage from './pages/RegisterPage'
+import { APP_SECTIONS } from './utils/navigation'
 
-// Phase 1 placeholder: proves the frontend can reach the FastAPI backend.
-// Replaced by the real landing page and router in Phase 2.
-function App() {
-  const [health, setHealth] = useState({ state: 'loading' })
-
-  useEffect(() => {
-    api
-      .get('/health')
-      .then((res) => setHealth({ state: 'ok', data: res.data }))
-      .catch((err) => setHealth({ state: 'error', message: err.message }))
-  }, [])
-
+export default function App() {
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-2xl border border-cream-200 bg-cream-50 p-8 shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="rounded-xl bg-amber-100 p-2 text-amber-600">
-            <Snowflake className="size-6" aria-hidden="true" />
-          </span>
-          <div>
-            <h1 className="text-xl font-semibold">WinterCare AI</h1>
-            <p className="text-sm text-charcoal-500">Development environment check</p>
-          </div>
-        </div>
+    <Routes>
+      {/* Public marketing pages */}
+      <Route element={<PublicLayout />}>
+        <Route index element={<LandingPage />} />
+        <Route path="how-it-works" element={<HowItWorksPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
 
-        <div className="mt-6 rounded-xl bg-cream-100 p-4 text-sm">
-          {health.state === 'loading' && (
-            <p className="flex items-center gap-2 text-charcoal-700">
-              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              Contacting backend…
-            </p>
-          )}
-          {health.state === 'ok' && (
-            <p className="flex items-center gap-2 text-emerald-700">
-              <CircleCheck className="size-4" aria-hidden="true" />
-              Backend connected: {health.data.service} v{health.data.version}
-            </p>
-          )}
-          {health.state === 'error' && (
-            <p className="flex items-center gap-2 text-red-700">
-              <CircleX className="size-4" aria-hidden="true" />
-              Backend unreachable ({health.message}). Is FastAPI running on port 8000?
-            </p>
-          )}
-        </div>
-      </div>
-    </main>
+      {/* Authentication */}
+      <Route path="login" element={<LoginPage />} />
+      <Route path="register" element={<RegisterPage />} />
+
+      {/* Signed-in workspace; each section is limited to the roles in APP_SECTIONS */}
+      <Route
+        path="app"
+        element={
+          <RequireAuth>
+            <AppLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<DashboardPage />} />
+        {APP_SECTIONS.map((section) => (
+          <Route
+            key={section.path}
+            path={section.path}
+            element={
+              <RequireAuth roles={section.roles}>
+                <ComingSoonPage section={section} />
+              </RequireAuth>
+            }
+          />
+        ))}
+      </Route>
+    </Routes>
   )
 }
-
-export default App

@@ -1,19 +1,55 @@
+@import "@fontsource-variable/fraunces";
 @import "tailwindcss";
 
-/* WinterCare design tokens: warm cream surfaces, charcoal text, amber/orange accents. */
+/*
+ * WinterCare design tokens.
+ * Concept: "warmth in winter" - warm cream surfaces and amber/orange accents (warmth),
+ * with a cool frost-blue used sparingly for winter illustrations and info states.
+ */
 @theme {
+  /* Surfaces */
   --color-cream-50: #fdfbf7;
   --color-cream-100: #faf6ee;
   --color-cream-200: #f3ebdc;
+  --color-cream-300: #e7dac2;
+
+  /* Text */
   --color-charcoal-900: #1c1f24;
+  --color-charcoal-800: #2a2e35;
   --color-charcoal-700: #3a3f47;
-  --color-charcoal-500: #6b7079;
+  --color-charcoal-500: #5c616a;
+  --color-charcoal-400: #868b93;
+  --color-charcoal-300: #a3a7ae;
+
+  /* Winter accent */
+  --color-frost-50: #f3f7fa;
+  --color-frost-100: #e3ecf3;
+  --color-frost-200: #c9d9e6;
+  --color-frost-400: #8aa6bf;
+  --color-frost-700: #3f5b75;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
 }
 
 @layer base {
   body {
-    @apply bg-cream-100 text-charcoal-900 antialiased;
+    @apply bg-cream-100 font-sans text-charcoal-900 antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    @apply bg-amber-200 text-charcoal-900;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 }
