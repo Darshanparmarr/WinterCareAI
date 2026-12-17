@@ -141,6 +141,30 @@ def test_lambda_mode_classifies_the_donation_form_preview(client, make_user, aut
     assert sam_api.calls == ["POST /classify"]
 
 
+def test_lambda_mode_drafts_the_request_form(client, make_user, auth, sam_api, use_engine):
+    use_engine("lambda", sam_api.url)
+    from app.core.enums import UserRole
+
+    org = auth(make_user(UserRole.ORGANIZATION))
+    body = client.post("/api/ai/parse-request", json={"text": "do sau kambal chahiye, turant"}, headers=org).json()
+    assert body["engine_run"] == {"runtime": "aws-lambda", "note": None}
+    assert [(i["category"], i["quantity"]) for i in body["items"]] == [("blanket", 200)]
+    assert (body["urgency"], body["language"]) == ("critical", "hinglish")
+    assert sam_api.calls == ["POST /parse-request"]
+
+
+def test_request_parser_falls_back_when_the_lambda_misbehaves(client, make_user, auth, sam_api, use_engine):
+    use_engine("lambda", sam_api.url)
+    sam_api.mode = "garbage"
+    from app.core.enums import UserRole
+
+    org = auth(make_user(UserRole.ORGANIZATION))
+    body = client.post("/api/ai/parse-request", json={"text": "do sau kambal chahiye, turant"}, headers=org).json()
+    assert body["engine_run"]["runtime"] == "local"
+    assert "invalid JSON" in body["engine_run"]["note"]
+    assert [(i["category"], i["quantity"]) for i in body["items"]] == [("blanket", 200)]
+
+
 def test_unreachable_lambda_falls_back_and_says_why(client, admin, use_engine):
     use_engine("lambda", "http://127.0.0.1:9")  # nothing listens here
     run = client.post("/api/matching/run", headers=admin).json()

@@ -21,7 +21,8 @@ from app.core.enums import CATEGORY_LABELS, CONDITION_LABELS, ItemCategory, Item
 
 # --- Lexicon -------------------------------------------------------------------------------
 
-_TERMS: dict[ItemCategory, tuple[str, ...]] = {
+# English names of each category (also used by the request parser, request_parser.py).
+ITEM_TERMS: dict[ItemCategory, tuple[str, ...]] = {
     ItemCategory.BLANKET: ("blanket", "quilt", "razai", "rajai", "comforter", "duvet"),
     ItemCategory.JACKET: ("jacket", "coat", "overcoat", "parka", "puffer", "windcheater"),
     ItemCategory.SWEATER: ("sweater", "jumper", "pullover", "cardigan", "hoodie", "sweatshirt"),
@@ -34,7 +35,7 @@ _TERMS: dict[ItemCategory, tuple[str, ...]] = {
     ItemCategory.HEATER: ("room heater", "heater", "radiator", "blower"),
 }
 
-_CATEGORY_OF: dict[str, ItemCategory] = {term: category for category, terms in _TERMS.items() for term in terms}
+_CATEGORY_OF: dict[str, ItemCategory] = {term: category for category, terms in ITEM_TERMS.items() for term in terms}
 
 
 def _term_pattern(term: str) -> str:

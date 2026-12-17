@@ -1,0 +1,16 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /parse-request",
+  "rawPath": "/parse-request",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/parse-request"
+    }
+  },
+  "isBase64Encoded": false,
+  "body": "{\"text\": \"हमें दिल्ली के रैन बसेरे में 60 लोगों के लिए 40 कंबल और 20 जैकेट चाहिए। आज रात बहुत ठंड है, तुरंत ज़रूरत है।\"}"
+}

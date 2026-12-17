@@ -95,7 +95,7 @@ export default function AdminRequests() {
               const busy = busyId === request.id
               return (
                 <tr key={request.id}>
-                  <Td className="max-w-72">
+                  <Td className="min-w-56 max-w-72">
                     <p className="font-semibold text-charcoal-900">
                       #{request.id} {request.title}
                     </p>
@@ -103,6 +103,12 @@ export default function AdminRequests() {
                       {request.organization.name}
                       {request.people_affected ? ` · ${request.people_affected} people` : ''}
                     </p>
+                    <details className="mt-1 text-xs">
+                      <summary className="cursor-pointer font-medium text-orange-700 hover:text-orange-800">
+                        Read the description
+                      </summary>
+                      <p className="mt-1 whitespace-pre-line text-charcoal-700">{request.description}</p>
+                    </details>
                   </Td>
                   <Td className="whitespace-nowrap">
                     <UrgencyBadge urgency={request.urgency} />

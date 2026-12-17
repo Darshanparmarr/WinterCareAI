@@ -64,6 +64,41 @@ class ClassificationOut(BaseModel):
     engine_run: EngineRunOut | None = None
 
 
+# --- Bol ke bataiye: a request said or typed in Hindi, Hinglish or English -----------
+
+
+class ParseRequestIn(BaseModel):
+    text: Text(3, 1000) = Field(description="What the organization said (speech turned into text by the browser) or typed.")
+
+
+class DraftItem(BaseModel):
+    category: ItemCategory
+    label: str
+    quantity: int | None = Field(description="None when no count was said.")
+    evidence: str = Field(description="The words this was read from, as written.")
+
+
+class RequestDraftOut(BaseModel):
+    engine: str
+    language: str = Field(description="hi (Devanagari) | hinglish (Hindi in Roman script) | en")
+    language_label: str
+    items: list[DraftItem]
+    people_affected: int | None = Field(description="A stated total, or children, elderly people, ... added up.")
+    families: int | None = Field(description="Families or households mentioned; never turned into a head count.")
+    people_evidence: list[str]
+    urgency: Urgency | None
+    urgency_evidence: str | None
+    city: str | None
+    city_evidence: str | None
+    place: str | None = Field(description="night shelter | children's home | old-age home | slum settlement | ...")
+    title: str = Field(description="A suggested title, in English.")
+    summary_en: str = Field(description="What was understood, in English, for the reviewing administrator.")
+    notes: list[str] = Field(description="What the organization should check or fill in.")
+    status: str = Field(description="parsed | review | unclear")
+    confidence: float = Field(description="Heuristic completeness score from 0 to 1 (not a probability).")
+    engine_run: EngineRunOut | None = None
+
+
 # --- Shared pieces -------------------------------------------------------------------
 
 

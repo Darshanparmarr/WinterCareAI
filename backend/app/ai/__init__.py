@@ -7,9 +7,11 @@ one can be unit-tested on its own and explained factor by factor:
 - coldwave:   night-time low forecast -> cold-wave outlook by IMD's criteria (Cold-Wave Radar)
 - priority:   relief request (+ its city's forecast) -> priority score 0-100, level, factors, caveats
 - matching:   open needs + available stock -> ranked, explained allocation recommendations
+- request_parser: a request said or typed in Hindi, Hinglish or English -> a draft request form
 
 The AI only recommends. Every allocation is approved by a human administrator.
 """
 
 # rules-v2: the priority's winter factor uses the cold-wave forecast (coldwave.py).
-ENGINE_VERSION = "rules-v2"
+# rules-v3: adds the Hindi / Hinglish / English request parser (request_parser.py).
+ENGINE_VERSION = "rules-v3"

@@ -7,6 +7,8 @@ Serves the same rule-based engine the FastAPI backend uses, behind an HTTP API:
     POST /priority  relief request (+ optional night-time forecast) -> priority score with
                     explained factors, caveats and the cold-wave outlook
     POST /match     open needs + available stock -> ranked, explained recommendations
+    POST /parse-request  a relief request said or typed in Hindi, Hinglish or English
+                    -> a draft of the request form (items, people, urgency, city, place)
 
 The engine is pure functions and this module uses only the standard library, so the Lambda
 package is just the engine's source (see aws/stage_engine.py). It is built and run locally
@@ -28,6 +30,7 @@ from app.ai.classifier import classify_donation
 from app.ai.coldwave import SOURCES, Forecast, Night
 from app.ai.matching import Lot, Need, recommend
 from app.ai.priority import PriorityInput, analyse_priority
+from app.ai.request_parser import parse_request
 from app.core.enums import CATEGORY_LABELS, ItemCategory, ItemCondition, Urgency
 
 logger = logging.getLogger()
@@ -280,11 +283,17 @@ def match(body: dict) -> dict:
     }
 
 
+def parse(body: dict) -> dict:
+    """{"text": str}: what an organization said or typed, in Hindi, Hinglish or English."""
+    return parse_request(_text(_field(body, "text"), "text", min_length=3))
+
+
 ROUTES = {
     ("GET", "health"): health,
     ("POST", "classify"): classify,
     ("POST", "priority"): priority,
     ("POST", "match"): match,
+    ("POST", "parse-request"): parse,
 }
 
 

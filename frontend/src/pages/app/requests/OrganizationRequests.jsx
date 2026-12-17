@@ -43,7 +43,7 @@ function RequestCard({ request, onCancel }) {
             )}
           </p>
           <h3 className="mt-1.5 font-semibold text-charcoal-900">{request.title}</h3>
-          <p className="mt-1 text-sm text-charcoal-500">{request.description}</p>
+          <p className="mt-1 text-sm whitespace-pre-line text-charcoal-500">{request.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <UrgencyBadge urgency={request.urgency} />

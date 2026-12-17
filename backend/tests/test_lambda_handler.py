@@ -17,6 +17,7 @@ from app.ai.lambda_handler import handler
 from app.ai.coldwave import Forecast, Night
 from app.ai.matching import Lot, Need, recommend
 from app.ai.priority import PriorityInput, analyse_priority
+from app.ai.request_parser import parse_request
 from app.core.enums import ItemCategory, ItemCondition, Urgency
 
 AWS_DIR = Path(__file__).resolve().parents[2] / "aws"
@@ -55,6 +56,15 @@ def test_classify_sample_flags_unlisted_socks():
     assert body["status"] == "review"
     assert [(i["category"], i["quantity"]) for i in body["items"]] == [("sleeping_bag", 4), ("socks", 10)]
     assert any(c["category"] == "socks" and c["level"] == "warning" for c in body["checks"])
+
+
+def test_parse_request_sample_reads_hindi_like_the_engine():
+    event = sample("parse_request.json")
+    status, body = call(event)
+    assert status == 200
+    assert body == parse_request(json.loads(event["body"])["text"])
+    assert [(i["category"], i["quantity"]) for i in body["items"]] == [("blanket", 40), ("jacket", 20)]
+    assert (body["people_affected"], body["urgency"], body["city"], body["language"]) == (60, "critical", "Delhi", "hi")
 
 
 def test_priority_sample_matches_the_engine_called_directly():
@@ -166,6 +176,9 @@ def test_invalid_sample_returns_readable_400():
                        "items": [{"category": "blanket", "requested": 5}, {"category": "blanket", "requested": 2}]},
          "items[1].category: blanket is listed twice."),
         ("/match", {"needs": [], "lots": "none"}, "lots must be a list."),
+        ("/parse-request", {}, "body.text is required."),
+        ("/parse-request", {"text": "ab"}, "text must be text of 3 to 1000 characters."),
+        ("/parse-request", {"text": ["40 kambal"]}, "text must be text of 3 to 1000 characters."),
         ("/match", {"needs": [], "lots": [], "blocked_pairs": [[1]]}, "blocked_pairs[0] must be [request_item_id, donation_item_id]."),
     ],
 )
@@ -244,7 +257,7 @@ def test_template_points_at_the_handler_and_staged_code():
     assert re.search(r"^\s+Handler: app\.ai\.lambda_handler\.handler$", template, re.M)
     assert re.search(r"^\s+CodeUri: \.build/engine/$", template, re.M)
     assert re.search(r"^\s+Runtime: python3\.13$", template, re.M)
-    routes = set(re.findall(r"Path: (/\w+)\s+Method: (\w+)", template))
+    routes = set(re.findall(r"Path: (/[\w-]+)\s+Method: (\w+)", template))
     assert routes == {(f"/{route}", method) for method, route in lambda_handler.ROUTES}
 
 

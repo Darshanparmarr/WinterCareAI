@@ -25,7 +25,7 @@ aws/
 ```
 
 The FastAPI backend and the Lambda function run **the same engine code**. The Lambda package
-holds only the engine's 12 source files (about 67 KB), with no web framework, database layer,
+holds only the engine's 13 source files (about 98 KB), with no web framework, database layer,
 `.env` or database file. `stage_engine.py` proves this before every build: it imports the staged
 package with site-packages disabled, so any third-party import fails the build.
 
@@ -35,6 +35,7 @@ package with site-packages disabled, so any third-party import fails the build.
 | `POST /classify` | `description`, optional `items` the donor listed       | items, conditions, consistency checks    |
 | `POST /priority` | urgency, people affected, city, dates, items, stock, optional `forecast` | score, level, six factors, caveats, cold-wave outlook |
 | `POST /match`    | open `needs`, available `lots`, optional `blocked_pairs` | recommendations, unmet quantity, exclusions |
+| `POST /parse-request` | `text`: a request said or typed in Hindi, Hinglish or English | draft request: items, people, urgency, city, place, title, English summary |
 
 Every response that ranks or scores says `"human_review": "required"`. The engine only
 recommends, and an administrator approves every allocation in the app. Invalid input returns
@@ -96,10 +97,11 @@ an administrator decides, and the database's conditional updates reserve the sto
 
 | Event            | Result                                                                                       |
 | ---------------- | -------------------------------------------------------------------------------------------- |
-| `health.json`    | `200`, `rules-v2`                                                                            |
+| `health.json`    | `200`, `rules-v3`                                                                            |
 | `classify.json`  | `review`: the description mentions 10 pairs of socks that are missing from the item list     |
 | `priority.json`  | `81/100`, critical: reported critical, severe cold wave forecast in Leh (IMD criteria met 3 nights in a row), 60 people affected |
 | `match.json`     | Shimla shelter's 20 blankets: 15 from donation 1 (4 km) + 5 from donation 2 (9 km). Leh: 25 new thermal sets; 5 used sets held back by the hygiene rule |
+| `parse_request.json` | Hindi: 40 blankets and 20 jackets for 60 people at a night shelter in Delhi, critical (“तुरंत”) |
 | `invalid.json`   | `400`: `urgency must be one of: low, medium, high, critical.`                                |
 
 The same events are checked in the backend test suite (`backend/tests/test_lambda_handler.py`),

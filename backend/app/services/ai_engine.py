@@ -1,6 +1,6 @@
 """Where the AI engine runs: in this process, or as the AWS Lambda function (run locally by SAM).
 
-With AI_ENGINE=lambda, matching and the donation-form classifier call the Lambda's HTTP API
+With AI_ENGINE=lambda, matching, the donation-form classifier and the request parser call the Lambda's HTTP API
 (`sam local start-api`, see aws/README.md). The Lambda runs the same engine code, so the
 results are the same; the point is the deployment model. If the Lambda cannot be used (not
 running, timeout, error, a different engine version, or a response that does not add up),
@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from app.ai import ENGINE_VERSION
 from app.ai.classifier import classify_donation
 from app.ai.matching import Lot, Need, NeedResult, Proposal, recommend
+from app.ai.request_parser import parse_request
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 LOCAL = "local"
 LAMBDA = "aws-lambda"
 _CLASSIFICATION_KEYS = {"engine", "items", "overall_condition", "warnings", "checks", "status", "confidence", "summary"}
+_DRAFT_KEYS = {"engine", "language", "items", "people_affected", "urgency", "city", "title", "summary_en", "notes", "status"}
 
 
 class EngineUnavailable(Exception):
@@ -193,3 +195,19 @@ def classify_description(description: str) -> tuple[dict, EngineRun]:
         return body, EngineRun(LAMBDA)
     except EngineUnavailable as error:
         return classify_donation(description), _fallback("classification", error)
+
+
+# --- Request parser (Bol ke bataiye) --------------------------------------------------
+
+
+def draft_request(text: str) -> tuple[dict, EngineRun]:
+    """Draft the request form from what an organization said or typed (nothing is stored)."""
+    if not lambda_enabled():
+        return parse_request(text), EngineRun(LOCAL)
+    try:
+        body = _call("POST", "/parse-request", {"text": text})
+        if not _DRAFT_KEYS <= body.keys():
+            raise EngineUnavailable("the Lambda returned an unexpected response")
+        return body, EngineRun(LAMBDA)
+    except EngineUnavailable as error:
+        return parse_request(text), _fallback("the request parser", error)

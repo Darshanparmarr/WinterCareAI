@@ -38,3 +38,9 @@ export async function classifyDescription(description) {
   const { data } = await api.post('/ai/classify', { description })
   return data
 }
+
+/** Bol ke bataiye: draft a relief request from text said or typed in Hindi, Hinglish or English (nothing is stored). */
+export async function parseRequestText(text) {
+  const { data } = await api.post('/ai/parse-request', { text })
+  return data
+}

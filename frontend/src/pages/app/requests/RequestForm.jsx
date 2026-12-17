@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ItemLinesEditor from '../../../components/app/ItemLinesEditor'
+import VoiceRequestPanel from '../../../components/voice/VoiceRequestPanel'
 import Alert from '../../../components/ui/Alert'
 import Button from '../../../components/ui/Button'
 import SelectField from '../../../components/ui/SelectField'
@@ -9,10 +10,28 @@ import { useFieldErrors } from '../../../hooks/useFieldErrors'
 import { useMeta } from '../../../hooks/useMeta'
 import { createRequest } from '../../../services/requestService'
 import { getErrorMessage } from '../../../utils/errors'
-import { linesToPayload, newLine } from '../../../utils/itemLines'
+import { linesToPayload, MAX_LINES, newLine } from '../../../utils/itemLines'
 import { itemLinesError } from '../../../utils/validation'
 
 const MAX_QUANTITY = 5000
+const MAX_DESCRIPTION = 1000
+
+/** The description keeps the organization's own words; other languages get an English summary for the reviewer. */
+function describe(text, draft) {
+  if (draft.language === 'en') return text
+  const withSummary = `${text}\n\nIn English (WinterCare AI): ${draft.summary_en}`
+  return withSummary.length <= MAX_DESCRIPTION ? withSummary : text
+}
+
+/** "title, urgency and 2 items" */
+function filledFields(draft) {
+  const fields = ['title', 'description']
+  if (draft.urgency) fields.push('urgency')
+  if (draft.people_affected) fields.push('people affected')
+  if (draft.city) fields.push('city')
+  if (draft.items.length) fields.push(`${draft.items.length} item${draft.items.length === 1 ? '' : 's'}`)
+  return `${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}`
+}
 
 /** Form for a verified organization to submit a relief request. */
 export default function RequestForm({ defaultCity, onCreated, onCancel }) {
@@ -22,6 +41,7 @@ export default function RequestForm({ defaultCity, onCreated, onCancel }) {
   const [errors, setErrors, clearError] = useFieldErrors()
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [filledNote, setFilledNote] = useState('')
 
   const update = (field) => (event) => {
     setForm((current) => ({ ...current, [field]: event.target.value }))
@@ -30,6 +50,30 @@ export default function RequestForm({ defaultCity, onCreated, onCancel }) {
   const updateLines = (next) => {
     setLines(next)
     clearError('items')
+  }
+
+  /** Fill the form from what was said; the organization checks it before submitting. */
+  function applyDraft(draft, text) {
+    const cities = (meta?.cities ?? []).map((c) => c.name)
+    setForm((current) => ({
+      ...current,
+      title: draft.title,
+      description: describe(text, draft),
+      urgency: draft.urgency ?? current.urgency,
+      peopleAffected: draft.people_affected ? String(draft.people_affected) : current.peopleAffected,
+      city: draft.city && cities.includes(draft.city) ? draft.city : current.city,
+    }))
+    if (draft.items.length > 0) {
+      setLines(
+        draft.items.slice(0, MAX_LINES).map((item) => ({
+          ...newLine(),
+          category: item.category,
+          quantity: item.quantity ? String(Math.min(item.quantity, MAX_QUANTITY)) : '',
+        })),
+      )
+    }
+    setErrors({})
+    setFilledNote(`Filled in the ${filledFields(draft)} from what you said. Check every field before submitting.`)
   }
 
   async function handleSubmit(event) {
@@ -65,11 +109,19 @@ export default function RequestForm({ defaultCity, onCreated, onCancel }) {
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       {formError && <Alert tone="error">{formError}</Alert>}
 
+      <VoiceRequestPanel onDraft={applyDraft} />
+      {filledNote && (
+        <Alert tone="info" onDismiss={() => setFilledNote('')}>
+          {filledNote}
+        </Alert>
+      )}
+
       <TextField label="Title" placeholder="e.g. Blankets for our night shelter" maxLength={120} value={form.title} onChange={update('title')} error={errors.title} />
       <TextAreaField
         label="What is the situation?"
         placeholder="Who needs help, where, and why now?"
-        maxLength={1000}
+        maxLength={MAX_DESCRIPTION}
+        rows={form.description.includes('\n') ? 5 : 3}
         value={form.description}
         onChange={update('description')}
         error={errors.description}
