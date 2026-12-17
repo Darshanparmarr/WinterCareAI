@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+/* WinterCare design tokens: warm cream surfaces, charcoal text, amber/orange accents. */
+@theme {
+  --color-cream-50: #fdfbf7;
+  --color-cream-100: #faf6ee;
+  --color-cream-200: #f3ebdc;
+  --color-charcoal-900: #1c1f24;
+  --color-charcoal-700: #3a3f47;
+  --color-charcoal-500: #6b7079;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-cream-100 text-charcoal-900 antialiased;
+  }
+}
