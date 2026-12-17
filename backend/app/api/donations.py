@@ -3,8 +3,9 @@ from fastapi import APIRouter, status
 from app.api.deps import AdminUser, DbSession, DonorOrAdmin, DonorUser
 from app.core.enums import DonationStatus
 from app.schemas.common import ReasonBody
-from app.schemas.donation import DonationCreate, DonationOut
+from app.schemas.donation import DonationCreate, DonationJourneyOut, DonationOut
 from app.services import donations as service
+from app.services import journey
 
 router = APIRouter(prefix="/donations", tags=["donations"])
 
@@ -24,6 +25,14 @@ def list_donations(db: DbSession, user: DonorOrAdmin, status: DonationStatus | N
 @router.get("/{donation_id}", response_model=DonationOut)
 def get_donation(donation_id: int, db: DbSession, user: DonorOrAdmin):
     return service.get_donation(db, user, donation_id)
+
+
+@router.get("/{donation_id}/journey", response_model=DonationJourneyOut)
+def donation_journey(donation_id: int, db: DbSession, user: DonorOrAdmin):
+    """Donor Warmth Journey: where each part of the donation went, why WinterCare AI matched it
+    there (priority and the city's cold-wave outlook at the time) and each step so far.
+    No volunteer names or contact details."""
+    return journey.donation_journey(db, user, donation_id)
 
 
 @router.post("/{donation_id}/approve", response_model=DonationOut)

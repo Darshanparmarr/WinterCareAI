@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.enums import UserRole
+from app.core.enums import MovementType, UserRole
 from app.core.locations import get_city
 from app.models import DistributionRecord, Donation, InventoryMovement, Organization, ReliefRequest, User, VolunteerAssignment
 from app.schemas.donation import DonationCreate
@@ -110,11 +110,37 @@ _SUBMITTED = ("created_at", "reviewed_at")  # when a request or donation came in
 
 
 def _history_of(db: Session, distribution_ids: list[int]) -> list:
-    """The allocation records and everything they created: assignments and ledger entries."""
+    """The allocation records, the AI recommendations behind them and everything they created:
+    assignments and ledger entries."""
     records = list(db.scalars(select(DistributionRecord).where(DistributionRecord.id.in_(distribution_ids))))
+    recommendations = [record.recommendation for record in records if record.recommendation]
     assignments = list(db.scalars(select(VolunteerAssignment).where(VolunteerAssignment.distribution_id.in_(distribution_ids))))
     movements = list(db.scalars(select(InventoryMovement).where(InventoryMovement.distribution_id.in_(distribution_ids))))
-    return [*records, *assignments, *movements]
+    return [*records, *recommendations, *assignments, *movements]
+
+
+def pace(db: Session, distribution_ids: list[int]) -> None:
+    """Seed-only: spread the steps of a past delivery over a day and a bit, counting back from
+    its last step, so a donor's Warmth Journey reads like real work rather than one instant."""
+    hour = timedelta(hours=1)
+    for record in db.scalars(select(DistributionRecord).where(DistributionRecord.id.in_(distribution_ids))):
+        if record.recommendation:
+            record.recommendation.created_at -= 30 * hour  # the AI matching run
+            record.recommendation.reviewed_at -= 27 * hour
+        record.created_at -= 27 * hour  # an admin approves the match
+        for assignment in record.assignments:
+            assignment.created_at -= 26 * hour
+            if assignment.accepted_at:
+                assignment.accepted_at -= 22 * hour
+            if assignment.picked_up_at and assignment.delivered_at:  # still on the road: picked up last
+                assignment.picked_up_at -= 5 * hour
+        for movement in db.scalars(
+            select(InventoryMovement).where(
+                InventoryMovement.distribution_id == record.id, InventoryMovement.movement_type == MovementType.ALLOCATED
+            )
+        ):
+            movement.created_at -= 27 * hour
+    db.commit()
 
 
 def add_people(db: Session, password_hash: str) -> dict[str, User]:
@@ -170,9 +196,11 @@ def add_history(story: Story) -> None:
     gangtok_ids = story.deliver(gangtok, "pema")
 
     # Seed-only: move the past into the past. Deliveries 11, 8 and 5 days ago (one batch picked
-    # up yesterday); requests and donations came in a few days before.
+    # up yesterday), each spread over the day and a bit before; requests and donations came in a
+    # few days before.
     for days, distribution_ids in ((11, srinagar_ids[:1]), (1, srinagar_ids[1:]), (8, mussoorie_ids), (5, gangtok_ids)):
         move_back(db, days, *_history_of(db, distribution_ids))
+        pace(db, distribution_ids)
     for model, record, days in (
         (ReliefRequest, srinagar, 14),
         (ReliefRequest, mussoorie, 10),

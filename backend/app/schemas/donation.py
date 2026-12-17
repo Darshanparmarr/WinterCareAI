@@ -80,3 +80,70 @@ class DonationOut(ORMModel):
     @property
     def total_quantity(self) -> int:
         return sum(item.quantity for item in self.items)
+
+
+# --- Donor Warmth Journey (GET /api/donations/{id}/journey) ---------------------------
+
+
+class JourneyColdOutlook(BaseModel):
+    source: str = Field(description="live: Open-Meteo forecast; demo: the bundled demo scenario")
+    level: str = Field(description="normal | watch | cold_wave | severe_cold_wave")
+    label: str
+    coldest_low_c: float | None
+
+
+class JourneyWhy(BaseModel):
+    """Why WinterCare AI matched the items here, as it saw it at the time."""
+
+    score: float = Field(description="Match score, 0-100.")
+    rank: int
+    explanation: str
+    priority_level: str | None = Field(description="The request's AI priority level when matched.")
+    priority_summary: str | None
+    cold_outlook: JourneyColdOutlook | None = Field(
+        description="The request city's cold-wave outlook when matched; null without a forecast."
+    )
+
+
+class JourneyStep(BaseModel):
+    key: str = Field(description="matched | approved | assigned | picked_up | delivered")
+    label: str
+    at: UtcDatetime | None = Field(description="When it happened; null if it has not happened yet.")
+
+
+class JourneyRoute(BaseModel):
+    """One allocation: part of the donation on its way to one request."""
+
+    id: int
+    category: ItemCategory
+    label: str
+    quantity: int
+    status: DistributionStatus
+    city: str
+    organization_name: str
+    request_title: str
+    people_affected: int | None = Field(description="People the whole request serves, as the organization reported.")
+    distance_km: float
+    why: JourneyWhy | None
+    steps: list[JourneyStep]
+
+
+class JourneyTotals(BaseModel):
+    pledged: int
+    in_stock: int = Field(description="Approved and not yet allocated to a request.")
+    waiting_for_pickup: int
+    on_the_way: int
+    delivered: int
+    requests_reached: int = Field(description="Requests this donation has delivered to (that reported people affected).")
+    people_reached: int = Field(description="People those requests serve, as their organizations reported.")
+    cities: list[str]
+
+
+class DonationJourneyOut(BaseModel):
+    donation_id: int
+    status: DonationStatus
+    pickup_city: str
+    pledged_at: UtcDatetime
+    reviewed_at: UtcDatetime | None
+    totals: JourneyTotals
+    routes: list[JourneyRoute]

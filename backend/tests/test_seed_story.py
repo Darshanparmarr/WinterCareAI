@@ -7,10 +7,11 @@ from sqlalchemy import select
 
 from app.core.enums import DistributionStatus
 from app.database.base import utcnow
-from app.models import DistributionRecord, ReliefRequest, User
+from app.models import DistributionRecord, Donation, ReliefRequest, User
 from app.seed import seed
 from app.services import matching
 from app.services.ai_analysis import as_utc
+from app.services.journey import donation_journey
 
 
 @pytest.fixture
@@ -75,3 +76,24 @@ def test_history_is_in_the_past(db, admin):
     jaipur = db.scalar(select(ReliefRequest).where(ReliefRequest.title.startswith("Jackets for families")))
     assert now - as_utc(jaipur.created_at) > timedelta(days=4)
     assert next(f["points"] for f in jaipur.ai_priority_factors["factors"] if f["key"] == "waiting") == 7
+
+
+def test_past_journeys_read_in_order_and_in_the_past(db, admin):
+    """Each past delivery's steps (AI match, approval, volunteer, pickup, delivery) are spread
+    out and in order, as a donor's Warmth Journey shows them."""
+    imran = db.scalar(select(User).where(User.email == "imran@wintercare.demo"))
+    routes = [
+        route
+        for donation in db.scalars(select(Donation).where(Donation.donor_id == imran.id).order_by(Donation.id))
+        for route in donation_journey(db, imran, donation.id)["routes"]
+    ]
+    assert [(r["quantity"], r["status"], r["city"]) for r in routes] == [
+        (40, DistributionStatus.DELIVERED, "Srinagar"),
+        (20, DistributionStatus.IN_TRANSIT, "Srinagar"),
+    ]
+    now = utcnow()
+    for route in routes:
+        times = [as_utc(step["at"]) for step in route["steps"] if step["at"]]
+        assert times == sorted(times) and times[-1] < now
+        assert times[-1] - times[0] > timedelta(hours=24)  # a day's work, not one instant
+    assert routes[1]["steps"][-1]["at"] is None  # still on the road

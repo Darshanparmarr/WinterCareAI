@@ -24,3 +24,9 @@ export async function cancelDonation(id) {
   const { data } = await api.post(`/donations/${id}/cancel`)
   return data
 }
+
+/** Donor Warmth Journey: where each part of the donation went, why, and every step so far. */
+export async function getDonationJourney(id) {
+  const { data } = await api.get(`/donations/${id}/journey`)
+  return data
+}

@@ -59,6 +59,27 @@ def _requests(db: Session, statuses, organization_id: int | None = None) -> list
 # --- Run ------------------------------------------------------------------------------
 
 
+def match_context(request: ReliefRequest) -> dict:
+    """What the AI saw about the request when it matched: its priority summary and its city's
+    cold-wave outlook. Kept with each recommendation, so a donor's Warmth Journey can say why
+    their items went there after the forecast has moved on. No dates: a summary like
+    "cold wave expected Thu to Sat" would read wrongly later."""
+    analysis = request.ai_priority_factors or {}
+    outlook = analysis.get("cold_outlook")
+    return {
+        "priority_level": request.ai_priority_level,
+        "priority_summary": analysis.get("summary"),
+        "cold_outlook": None
+        if not outlook
+        else {
+            "source": outlook["source"],
+            "level": outlook["level"],
+            "label": outlook["label"],
+            "coldest_low_c": (outlook.get("coldest") or {}).get("low_c"),
+        },
+    }
+
+
 def run_matching(db: Session, admin: User) -> dict:
     """Re-analyse priorities and generate fresh recommendations for every open request.
 
@@ -112,6 +133,7 @@ def run_matching(db: Session, admin: User) -> dict:
         for item in items
     ]
     results, engine = ai_engine.recommend_matches(needs, lots, blocked)
+    contexts = {request.id: match_context(request) for request in requests}
 
     db.execute(
         update(AIRecommendation)
@@ -128,7 +150,11 @@ def run_matching(db: Session, admin: User) -> dict:
                     rank=proposal.rank,
                     recommended_quantity=proposal.quantity,
                     score=proposal.score,
-                    factors={"factors": proposal.factors, "distance_km": proposal.distance_km},
+                    factors={
+                        "factors": proposal.factors,
+                        "distance_km": proposal.distance_km,
+                        "context": contexts[result.need.request_id],
+                    },
                     explanation=proposal.explanation,
                 )
             )
