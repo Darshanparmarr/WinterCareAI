@@ -8,6 +8,7 @@ from app.database.base import Base, TimestampMixin, enum_column
 from app.models.enums import DonationStatus, ItemCategory, ItemCondition
 
 if TYPE_CHECKING:
+    from app.models.matching import DistributionRecord
     from app.models.user import User
 
 
@@ -26,7 +27,7 @@ class Donation(TimestampMixin, Base):
     rejection_reason: Mapped[str | None] = mapped_column(String(300))
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Output of the AI classifier at submission time, kept for audit (Phase 4).
+    # Output of the AI classifier at submission time, kept for audit.
     ai_classification: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
     donor: Mapped["User"] = relationship(foreign_keys=[donor_id])
@@ -36,6 +37,24 @@ class Donation(TimestampMixin, Base):
         cascade="all, delete-orphan",
         order_by="DonationItem.id",
     )
+
+    @property
+    def allocations(self) -> list[dict[str, Any]]:
+        """Where this donation's items are going: approved allocations that were not cancelled."""
+        return [
+            {
+                "id": record.id,
+                "category": item.category,
+                "quantity": record.quantity,
+                "status": record.status,
+                "organization_name": record.request_item.request.organization.name,
+                "city": record.request_item.request.city,
+                "delivered_at": record.delivered_at,
+            }
+            for item in self.items
+            for record in item.distributions
+            if record.status != "CANCELLED"
+        ]
 
 
 class DonationItem(Base):
@@ -61,6 +80,7 @@ class DonationItem(Base):
     quantity_delivered: Mapped[int] = mapped_column(default=0)
 
     donation: Mapped[Donation] = relationship(back_populates="items")
+    distributions: Mapped[list["DistributionRecord"]] = relationship(viewonly=True, order_by="DistributionRecord.id")
 
     @property
     def quantity_available(self) -> int:

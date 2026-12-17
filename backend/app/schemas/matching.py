@@ -1,0 +1,215 @@
+"""Response and request bodies for AI classification, matching, distribution and volunteer tasks."""
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from app.models.enums import (
+    AssignmentStatus,
+    DistributionStatus,
+    ItemCategory,
+    ItemCondition,
+    RecommendationStatus,
+    RequestStatus,
+    Urgency,
+)
+from app.schemas.common import Text, UtcDatetime
+from app.schemas.relief_request import RequestItemOut
+from app.schemas.user import UserBrief
+
+# --- AI classification ---------------------------------------------------------------
+
+
+class ClassifyRequest(BaseModel):
+    description: Text(3, 1000)
+
+
+class ClassifiedItem(BaseModel):
+    category: ItemCategory
+    label: str
+    quantity: int | None
+    condition: ItemCondition | None
+    condition_label: str | None
+    evidence: str
+
+
+class ClassificationCheck(BaseModel):
+    category: ItemCategory
+    level: str = Field(description="ok | info | warning")
+    message: str
+
+
+class ClassificationOut(BaseModel):
+    engine: str
+    status: str = Field(description="parsed | consistent | review | unclear")
+    confidence: float = Field(description="Heuristic agreement score from 0 to 1 (not a probability).")
+    summary: str
+    items: list[ClassifiedItem]
+    overall_condition: ItemCondition | None
+    warnings: list[str]
+    checks: list[ClassificationCheck]
+
+
+# --- Shared pieces -------------------------------------------------------------------
+
+
+class Factor(BaseModel):
+    key: str
+    label: str
+    points: float
+    max_points: int
+    detail: str
+
+
+class OrganizationRef(BaseModel):
+    id: int
+    name: str
+    city: str
+
+
+class AssignmentBrief(BaseModel):
+    id: int
+    status: AssignmentStatus
+    volunteer: UserBrief
+    notes: str | None
+    created_at: UtcDatetime
+    accepted_at: UtcDatetime | None
+    picked_up_at: UtcDatetime | None
+    delivered_at: UtcDatetime | None
+
+
+class DonationRef(BaseModel):
+    id: int
+    pickup_city: str
+    donor: UserBrief | None = Field(description="Shown to admins and the assigned volunteer only.")
+
+
+class RequestRef(BaseModel):
+    id: int
+    title: str
+    city: str
+    urgency: Urgency
+    organization: OrganizationRef
+    contact: UserBrief | None = Field(description="Shown to admins and the assigned volunteer only.")
+
+
+class DistributionOut(BaseModel):
+    id: int
+    status: DistributionStatus
+    category: ItemCategory
+    label: str
+    condition: ItemCondition
+    quantity: int
+    distance_km: float
+    created_at: UtcDatetime
+    delivered_at: UtcDatetime | None
+    donation: DonationRef
+    request: RequestRef
+    assignment: AssignmentBrief | None = Field(description="The active assignment, otherwise the latest one.")
+
+
+# --- Matching ------------------------------------------------------------------------
+
+
+class RecommendedDonation(BaseModel):
+    id: int
+    item_id: int
+    pickup_city: str
+    condition: ItemCondition
+    condition_label: str
+    available: int
+    donor_name: str | None
+
+
+class RecommendationOut(BaseModel):
+    id: int
+    request_item_id: int
+    category: ItemCategory
+    label: str
+    rank: int
+    quantity: int
+    score: float
+    distance_km: float
+    factors: list[Factor]
+    explanation: str
+    status: RecommendationStatus
+    stale: bool = Field(description="Stock or need changed since the run; run matching again before approving.")
+    donation: RecommendedDonation
+
+
+class MatchingRequestOut(BaseModel):
+    id: int
+    title: str
+    description: str
+    city: str
+    urgency: Urgency
+    people_affected: int | None
+    status: RequestStatus
+    created_at: UtcDatetime
+    organization: OrganizationRef
+    items: list[RequestItemOut]
+    priority: dict[str, Any] | None
+    match_summary: dict[str, Any] | None
+    matched_at: UtcDatetime | None
+    recommendations: list[RecommendationOut]
+    distributions: list[DistributionOut]
+
+
+class StockLine(BaseModel):
+    category: ItemCategory
+    label: str
+    available: int
+    eligible: int = Field(description="Available stock that the condition rules allow to be matched.")
+
+
+class MatchingStats(BaseModel):
+    open_requests: int
+    pending_recommendations: int
+    units_recommended: int
+    units_unmet: int
+    units_available: int
+
+
+class MatchingOverviewOut(BaseModel):
+    last_run_at: UtcDatetime | None
+    stats: MatchingStats
+    stock: list[StockLine]
+    requests: list[MatchingRequestOut]
+
+
+class MatchingRunOut(BaseModel):
+    requests_analysed: int
+    recommendations: int
+    units_recommended: int
+    units_unmet: int
+
+
+# --- Distribution and volunteer tasks -------------------------------------------------
+
+
+class AssignVolunteerBody(BaseModel):
+    volunteer_id: int
+
+
+class VolunteerOption(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    active_tasks: int
+    completed_tasks: int
+
+
+class DeclineBody(BaseModel):
+    reason: Text(3, 300) | None = None
+
+
+class TaskOut(BaseModel):
+    id: int
+    status: AssignmentStatus
+    notes: str | None
+    created_at: UtcDatetime
+    accepted_at: UtcDatetime | None
+    picked_up_at: UtcDatetime | None
+    delivered_at: UtcDatetime | None
+    assigned_by: UserBrief
+    distribution: DistributionOut

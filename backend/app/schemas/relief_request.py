@@ -61,3 +61,5 @@ class ReliefRequestOut(ORMModel):
     ai_priority_score: float | None
     ai_priority_level: str | None
     ai_priority_factors: dict[str, Any] | None
+    ai_match_summary: dict[str, Any] | None
+    ai_matched_at: UtcDatetime | None

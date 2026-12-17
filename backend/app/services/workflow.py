@@ -35,14 +35,17 @@ def status_label(status: StrEnum) -> str:
     return status.value.replace("_", " ").lower()
 
 
-def change_status(db: Session, obj, *, to: StrEnum, allowed_from: set[StrEnum], action: str, **values) -> None:
+def change_status(
+    db: Session, obj, *, to: StrEnum, allowed_from: set[StrEnum], action: str, entity: str | None = None, **values
+) -> None:
     """Move `obj` to status `to` if it is currently in `allowed_from`.
 
     Uses a conditional UPDATE (compare-and-set): if two admins act at the same moment,
     only one update matches the expected current status, so an action can never be
     applied twice. Does not commit - the caller commits together with related changes.
+    `entity` names the object in error messages (default: derived from the class name).
     """
-    entity = obj.__class__.__name__.replace("Relief", "").lower()
+    entity = entity or obj.__class__.__name__.replace("Relief", "").lower()
     if obj.status not in allowed_from:
         raise ConflictError(f"This {entity} is {status_label(obj.status)} and cannot be {action}.")
 

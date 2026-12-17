@@ -28,7 +28,7 @@ from app.services import donations, relief_requests
 DEMO_PASSWORD = "WinterCare@2026"
 
 # Snowline Relief Collective's shelter in Shimla, and two donor pickup points around it:
-# A is ~4 km north, B is ~9 km east (used by the matching demo in Phase 4).
+# A is ~4 km north, B is ~9 km east. AI matching recommends A (15) + B (5) for 20 blankets.
 SHIMLA_SHELTER = (31.1048, 77.1734)
 PICKUP_A = (31.1408, 77.1734)
 PICKUP_B = (31.1048, 77.2677)
@@ -79,7 +79,9 @@ def seed(db: Session) -> dict[str, int]:
     b = donate(neha, "10 double blankets, used only a few times.", "Shimla", [("blanket", "like_new", 10)], PICKUP_B)
     c = donate(vikram, "5 hand-knitted woollen sweaters for adults.", "Shimla", [("sweater", "good", 5)], PICKUP_C)
     f = donate(vikram, "25 thermal inner-wear sets, new with tags.", "Leh", [("thermal_wear", "new", 25)])
-    for donation in (a, b, c, f):
+    # Used thermals: in stock, but the hygiene rule keeps them out of matching (shown with the reason).
+    h = donate(neha, "5 thermal tops, used but washed.", "Leh", [("thermal_wear", "good", 5)])
+    for donation in (a, b, c, f, h):
         donations.approve_donation(db, admin, donation.id)
 
     g = donate(priya, "8 old blankets, some with tears.", "Delhi", [("blanket", "fair", 8)])
@@ -92,6 +94,13 @@ def seed(db: Session) -> dict[str, int]:
         [("jacket", "new", 6), ("gloves", "new", 12)],
     )
     donate(neha, "2 oil-filled room heaters in working condition.", "Shimla", [("heater", "good", 2)])
+    # The description mentions socks that are missing from the item list: the AI check flags it.
+    donate(
+        vikram,
+        "4 sleeping bags rated to -10 °C and 10 pairs of socks, unused.",
+        "Manali",
+        [("sleeping_bag", "new", 4)],
+    )
 
     # --- Relief requests ---
     def request(owner, title, description, urgency, people, items):
@@ -125,6 +134,7 @@ def seed(db: Session) -> dict[str, int]:
         [("thermal_wear", 30), ("gloves", 25)],
     )
     relief_requests.start_review(db, admin, r2.id)
+    relief_requests.approve_request(db, admin, r2.id)
 
     request(
         kavya,

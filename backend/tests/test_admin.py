@@ -62,7 +62,7 @@ def test_transition_tables_cover_every_status():
 
 def test_seed_builds_the_worked_example(client, db):
     counts = seed(db)
-    assert counts == {"users": 9, "donations": 7, "requests": 3}
+    assert counts == {"users": 9, "donations": 9, "requests": 3}
 
     login = client.post("/api/auth/login", json={"email": "admin@wintercare.demo", "password": DEMO_PASSWORD})
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
@@ -71,7 +71,7 @@ def test_seed_builds_the_worked_example(client, db):
         c for c in client.get("/api/inventory", headers=headers).json()["categories"] if c["category"] == "blanket"
     )
     assert blankets["available"] == 25  # Donation A (15) + Donation B (10); the rejected 8 are excluded
-    assert blankets["open_demand"] == 20  # the approved shelter request
+    assert blankets["open_demand"] == 20  # the approved shelter request (the Leh request needs no blankets)
     assert blankets["shortfall"] == 0
 
     pending_orgs = client.get("/api/organizations", params={"verified": False}, headers=headers).json()

@@ -33,7 +33,8 @@ def test_verified_organization_submits_request(client, org, auth):
     assert body["status"] == "SUBMITTED"
     assert body["city"] == "Shimla"  # defaults to the organization's city
     assert body["items"][0]["quantity_remaining"] == 20
-    assert body["ai_priority_score"] is None  # AI priority arrives in Phase 4
+    assert 0 <= body["ai_priority_score"] <= 100  # AI priority is analysed on submission
+    assert body["ai_priority_factors"]["human_review"] == "required"
 
 
 def test_unverified_organization_cannot_submit(client, make_user, auth):

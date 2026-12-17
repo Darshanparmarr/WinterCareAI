@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import models as _models  # noqa: F401 - registers every table on Base.metadata
-from app.api import admin, auth, donations, meta, relief_requests
+from app.api import admin, ai, auth, distributions, donations, matching, meta, relief_requests
 from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.database.base import Base
@@ -51,5 +51,15 @@ async def handle_domain_error(_request: Request, exc: DomainError) -> JSONRespon
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
 
-for router in (health_router, auth.router, meta.router, donations.router, relief_requests.router, admin.router):
+for router in (
+    health_router,
+    auth.router,
+    meta.router,
+    donations.router,
+    relief_requests.router,
+    admin.router,
+    ai.router,
+    matching.router,
+    distributions.router,
+):
     app.include_router(router, prefix="/api")

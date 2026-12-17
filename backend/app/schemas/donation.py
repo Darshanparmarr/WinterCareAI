@@ -1,7 +1,9 @@
+from typing import Any
+
 from pydantic import BaseModel, Field, computed_field, field_validator
 
 from app.core.locations import get_city
-from app.models.enums import DonationStatus, ItemCategory, ItemCondition
+from app.models.enums import DistributionStatus, DonationStatus, ItemCategory, ItemCondition
 from app.schemas.common import ORMModel, Text, UtcDatetime
 from app.schemas.user import UserBrief
 
@@ -48,6 +50,18 @@ class DonationItemOut(ORMModel):
     quantity_available: int
 
 
+class AllocationOut(BaseModel):
+    """Where part of a donation is going (shown to the donor)."""
+
+    id: int
+    category: ItemCategory
+    quantity: int
+    status: DistributionStatus
+    organization_name: str
+    city: str
+    delivered_at: UtcDatetime | None
+
+
 class DonationOut(ORMModel):
     id: int
     description: str
@@ -59,6 +73,8 @@ class DonationOut(ORMModel):
     reviewed_at: UtcDatetime | None
     donor: UserBrief
     items: list[DonationItemOut]
+    ai_classification: dict[str, Any] | None
+    allocations: list[AllocationOut]
 
     @computed_field
     @property

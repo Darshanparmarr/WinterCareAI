@@ -8,6 +8,7 @@ from app.database.base import Base, TimestampMixin, enum_column
 from app.models.enums import ItemCategory, RequestStatus, Urgency
 
 if TYPE_CHECKING:
+    from app.models.matching import DistributionRecord
     from app.models.organization import Organization
     from app.models.user import User
 
@@ -34,10 +35,13 @@ class ReliefRequest(TimestampMixin, Base):
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    # AI priority analysis (Phase 4): score 0-100, level, and the factors behind it.
+    # AI priority analysis: score 0-100, level, and the factors behind it.
     ai_priority_score: Mapped[float | None] = mapped_column(Float)
     ai_priority_level: Mapped[str | None] = mapped_column(String(20))
     ai_priority_factors: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # Latest AI matching analysis per item: recommended, unmet, and stock that was excluded (and why).
+    ai_match_summary: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    ai_matched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     organization: Mapped["Organization"] = relationship(back_populates="requests")
     reviewed_by: Mapped["User | None"] = relationship(foreign_keys=[reviewed_by_id])
@@ -71,6 +75,7 @@ class RequestItem(Base):
     quantity_fulfilled: Mapped[int] = mapped_column(default=0)
 
     request: Mapped[ReliefRequest] = relationship(back_populates="items")
+    distributions: Mapped[list["DistributionRecord"]] = relationship(viewonly=True, order_by="DistributionRecord.id")
 
     @property
     def quantity_remaining(self) -> int:

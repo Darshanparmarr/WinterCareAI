@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.locations import get_city
 from app.database.base import utcnow
-from app.models import Donation, DonationItem, User
+from app.models import DistributionRecord, Donation, DonationItem, ReliefRequest, RequestItem, User
 from app.models.enums import DonationStatus, MovementType, UserRole
 from app.schemas.donation import DonationCreate
+from app.services.ai_analysis import classify
 from app.services.errors import ConflictError, NotFoundError
 from app.services.inventory import record_movement
 from app.services.workflow import change_status
@@ -17,7 +18,14 @@ def _query():
     # populate_existing: always return fresh values, even for objects already in the session.
     return (
         select(Donation)
-        .options(selectinload(Donation.items), joinedload(Donation.donor))
+        .options(
+            selectinload(Donation.items)
+            .selectinload(DonationItem.distributions)
+            .joinedload(DistributionRecord.request_item)
+            .joinedload(RequestItem.request)
+            .joinedload(ReliefRequest.organization),
+            joinedload(Donation.donor),
+        )
         .execution_options(populate_existing=True)
     )
 
@@ -37,6 +45,7 @@ def create_donation(
         pickup_longitude=longitude,
         items=[DonationItem(category=i.category, condition=i.condition, quantity=i.quantity) for i in data.items],
     )
+    classify(donation)  # AI check of the description against the item lines, shown to the reviewer
     db.add(donation)
     db.commit()
     return get_donation(db, donor, donation.id)

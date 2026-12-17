@@ -55,5 +55,6 @@ def require_roles(*roles: UserRole):
 AdminUser = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
 DonorUser = Annotated[User, Depends(require_roles(UserRole.DONOR))]
 OrganizationUser = Annotated[User, Depends(require_roles(UserRole.ORGANIZATION))]
+VolunteerUser = Annotated[User, Depends(require_roles(UserRole.VOLUNTEER))]
 DonorOrAdmin = Annotated[User, Depends(require_roles(UserRole.DONOR, UserRole.ADMIN))]
 OrganizationOrAdmin = Annotated[User, Depends(require_roles(UserRole.ORGANIZATION, UserRole.ADMIN))]

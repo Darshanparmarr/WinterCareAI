@@ -107,7 +107,12 @@ class AssignmentStatus(StrEnum):
     ACCEPTED = "ACCEPTED"
     PICKED_UP = "PICKED_UP"
     DELIVERED = "DELIVERED"
-    DECLINED = "DECLINED"
+    DECLINED = "DECLINED"  # the volunteer turned the task down; an admin can reassign it
+    CANCELLED = "CANCELLED"  # the allocation itself was cancelled by an admin
+
+
+# A distribution has at most one assignment in one of these states at a time.
+ACTIVE_ASSIGNMENT_STATUSES = (AssignmentStatus.ASSIGNED, AssignmentStatus.ACCEPTED, AssignmentStatus.PICKED_UP)
 
 
 class MovementType(StrEnum):

@@ -1,16 +1,21 @@
 """AI recommendations, approved allocations (distribution records), volunteer
-assignments and the inventory movement ledger. Business logic arrives in Phases 4 and 6;
-the tables are defined now so the schema is complete and stable."""
+assignments and the inventory movement ledger."""
 
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, enum_column, utcnow
 from app.models.donation import DonationItem
-from app.models.enums import AssignmentStatus, DistributionStatus, MovementType, RecommendationStatus
+from app.models.enums import (
+    ACTIVE_ASSIGNMENT_STATUSES,
+    AssignmentStatus,
+    DistributionStatus,
+    MovementType,
+    RecommendationStatus,
+)
 from app.models.relief_request import RequestItem
 from app.models.user import User
 
@@ -65,12 +70,29 @@ class DistributionRecord(TimestampMixin, Base):
     donation_item: Mapped[DonationItem] = relationship()
     request_item: Mapped[RequestItem] = relationship()
     approved_by: Mapped[User] = relationship()
+    assignments: Mapped[list["VolunteerAssignment"]] = relationship(
+        back_populates="distribution", order_by="VolunteerAssignment.id"
+    )
+
+
+_ACTIVE = ", ".join(f"'{s.value}'" for s in ACTIVE_ASSIGNMENT_STATUSES)
 
 
 class VolunteerAssignment(TimestampMixin, Base):
     """A volunteer's pickup-and-delivery task for one distribution record."""
 
     __tablename__ = "volunteer_assignments"
+    __table_args__ = (
+        # At most one active (assigned / accepted / picked up) task per distribution,
+        # enforced by the database even if two admins assign at the same moment.
+        Index(
+            "uq_volunteer_assignments_one_active",
+            "distribution_id",
+            unique=True,
+            sqlite_where=text(f"status IN ({_ACTIVE})"),
+            postgresql_where=text(f"status IN ({_ACTIVE})"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     distribution_id: Mapped[int] = mapped_column(ForeignKey("distribution_records.id"), index=True)
@@ -84,7 +106,7 @@ class VolunteerAssignment(TimestampMixin, Base):
     picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    distribution: Mapped[DistributionRecord] = relationship()
+    distribution: Mapped[DistributionRecord] = relationship(back_populates="assignments")
     volunteer: Mapped[User] = relationship(foreign_keys=[volunteer_id])
     assigned_by: Mapped[User] = relationship(foreign_keys=[assigned_by_id])
 

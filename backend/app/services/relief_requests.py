@@ -8,6 +8,7 @@ from app.database.base import utcnow
 from app.models import Organization, ReliefRequest, RequestItem, User
 from app.models.enums import RequestStatus, UserRole
 from app.schemas.relief_request import RequestCreate
+from app.services.ai_analysis import eligible_stock, matchable_items, refresh_priority
 from app.services.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.services.workflow import change_status
 
@@ -48,6 +49,7 @@ def create_request(db: Session, user: User, data: RequestCreate) -> ReliefReques
         items=[RequestItem(category=i.category, quantity_requested=i.quantity) for i in data.items],
     )
     db.add(request)
+    refresh_priority(request, eligible_stock(matchable_items(db)))  # AI priority, shown to the reviewer
     db.commit()
     return get_request(db, user, request.id)
 
@@ -75,6 +77,7 @@ def _review(db: Session, admin: User, request_id: int, *, to: RequestStatus, all
     change_status(
         db, request, to=to, allowed_from=allowed_from, action=action, reviewed_by_id=admin.id, reviewed_at=utcnow(), **values
     )
+    refresh_priority(request, eligible_stock(matchable_items(db)))  # stock may have changed since submission
     db.commit()
     return get_request(db, admin, request_id)
 
