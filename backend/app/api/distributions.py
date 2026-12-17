@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.deps import AdminUser, DbSession, VolunteerUser
-from app.models.enums import DistributionStatus
+from app.core.enums import DistributionStatus
 from app.schemas.matching import AssignVolunteerBody, DeclineBody, DistributionOut, TaskOut, VolunteerOption
 from app.services import fulfilment as service
 

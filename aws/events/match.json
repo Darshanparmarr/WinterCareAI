@@ -1,0 +1,16 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /match",
+  "rawPath": "/match",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/match"
+    }
+  },
+  "isBase64Encoded": false,
+  "body": "{\"needs\": [{\"request_item_id\": 1, \"request_id\": 1, \"category\": \"blanket\", \"remaining\": 20, \"priority_score\": 71, \"priority_level\": \"high\", \"latitude\": 31.1048, \"longitude\": 77.1734, \"organization\": \"Snowline Relief Collective\", \"submitted_at\": \"2026-12-17T04:00:00Z\"}, {\"request_item_id\": 2, \"request_id\": 2, \"category\": \"thermal_wear\", \"remaining\": 30, \"priority_score\": 81, \"priority_level\": \"critical\", \"latitude\": 34.1526, \"longitude\": 77.5771, \"organization\": \"Frostpeak Community Kitchen\", \"submitted_at\": \"2026-12-17T04:00:00Z\"}], \"lots\": [{\"donation_item_id\": 1, \"donation_id\": 1, \"category\": \"blanket\", \"condition\": \"good\", \"available\": 15, \"latitude\": 31.1408, \"longitude\": 77.1734, \"city\": \"Shimla\"}, {\"donation_item_id\": 2, \"donation_id\": 2, \"category\": \"blanket\", \"condition\": \"like_new\", \"available\": 10, \"latitude\": 31.1048, \"longitude\": 77.2677, \"city\": \"Shimla\"}, {\"donation_item_id\": 4, \"donation_id\": 4, \"category\": \"thermal_wear\", \"condition\": \"new\", \"available\": 25, \"latitude\": 34.1526, \"longitude\": 77.5771, \"city\": \"Leh\"}, {\"donation_item_id\": 5, \"donation_id\": 5, \"category\": \"thermal_wear\", \"condition\": \"good\", \"available\": 5, \"latitude\": 34.1526, \"longitude\": 77.5771, \"city\": \"Leh\"}], \"blocked_pairs\": []}"
+}

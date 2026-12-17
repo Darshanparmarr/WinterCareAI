@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 
 from app.api.deps import AdminUser, DbSession, DonorOrAdmin, DonorUser
-from app.models.enums import DonationStatus
+from app.core.enums import DonationStatus
 from app.schemas.common import ReasonBody
 from app.schemas.donation import DonationCreate, DonationOut
 from app.services import donations as service

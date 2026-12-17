@@ -17,4 +17,11 @@ to the community requests that need them most — with a human approving every a
 | AI       | Rule-based classification, priority scoring and matching engine   |
 | AWS      | AWS SAM (open source) + Python AWS Lambda, run locally with SAM CLI |
 
+### AWS
+
+The AI engine is also packaged as an **AWS Lambda function with an HTTP API, defined with AWS
+SAM** and built and run locally with the SAM CLI (`sam build`, `sam local invoke`,
+`sam local start-api`). It runs the same engine code as the backend. It is not deployed to
+AWS. See [aws/README.md](aws/README.md).
+
 Full setup instructions, architecture and AI methodology will be added as the project develops.

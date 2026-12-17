@@ -1,6 +1,6 @@
 import pytest
 
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 from app.seed import DEMO_PASSWORD, seed
 from app.services.workflow import DONATION_TRANSITIONS, REQUEST_TRANSITIONS
 from tests.constants import PASSWORD
@@ -54,7 +54,7 @@ def test_admin_cannot_deactivate_themselves(client, admin, auth):
 
 
 def test_transition_tables_cover_every_status():
-    from app.models.enums import DonationStatus, RequestStatus
+    from app.core.enums import DonationStatus, RequestStatus
 
     assert set(DONATION_TRANSITIONS) == set(DonationStatus)
     assert set(REQUEST_TRANSITIONS) == set(RequestStatus)

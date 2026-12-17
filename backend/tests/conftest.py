@@ -18,7 +18,7 @@ from app.database.base import Base  # noqa: E402
 from app.database.session import enable_sqlite_foreign_keys, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Organization, User  # noqa: E402
-from app.models.enums import UserRole  # noqa: E402
+from app.core.enums import UserRole  # noqa: E402
 from tests.constants import PASSWORD  # noqa: E402
 
 

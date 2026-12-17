@@ -10,7 +10,7 @@ from app.ai.policy import condition_problem
 from app.ai.priority import PriorityInput, analyse_priority
 from app.database.base import utcnow
 from app.models import Donation, DonationItem, ReliefRequest
-from app.models.enums import DonationStatus, ItemCategory
+from app.core.enums import DonationStatus, ItemCategory
 
 # Donations whose unallocated items can still be matched to requests.
 MATCHABLE_DONATION_STATUSES = (DonationStatus.APPROVED, DonationStatus.ASSIGNED)

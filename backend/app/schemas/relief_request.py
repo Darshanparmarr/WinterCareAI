@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.models.enums import ItemCategory, RequestStatus, Urgency
+from app.core.enums import ItemCategory, RequestStatus, Urgency
 from app.schemas.common import ORMModel, Text, UtcDatetime
 from app.schemas.donation import canonical_city
 from app.schemas.user import OrganizationSummary

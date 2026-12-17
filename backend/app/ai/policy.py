@@ -4,7 +4,7 @@ Some items may only be passed on in good enough condition. These rules are hard
 constraints: stock that breaks them is never recommended, and the reason is shown.
 """
 
-from app.models.enums import ItemCategory, ItemCondition
+from app.core.enums import ItemCategory, ItemCondition
 
 CONDITION_RANK: dict[ItemCondition, int] = {
     ItemCondition.FAIR: 0,

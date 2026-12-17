@@ -3,7 +3,7 @@ from typing import Self
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from app.core.locations import get_city
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 from app.schemas.common import ORMModel, Text, UtcDatetime
 
 

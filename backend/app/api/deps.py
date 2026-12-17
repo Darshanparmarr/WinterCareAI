@@ -10,7 +10,7 @@ from app.core.config import Settings, get_settings
 from app.core.security import decode_access_token
 from app.database.session import get_db
 from app.models import User
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 
 DbSession = Annotated[Session, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]

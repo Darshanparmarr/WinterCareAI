@@ -17,7 +17,7 @@ from app.ai.matching import Lot, Need, recommend
 from app.ai.policy import condition_problem
 from app.database.base import utcnow
 from app.models import AIRecommendation, DistributionRecord, Donation, DonationItem, ReliefRequest, RequestItem, User
-from app.models.enums import (
+from app.core.enums import (
     CATEGORY_LABELS,
     CONDITION_LABELS,
     DistributionStatus,

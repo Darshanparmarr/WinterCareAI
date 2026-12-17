@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.core.locations import all_cities
-from app.models.enums import CATEGORY_LABELS, CONDITION_LABELS, URGENCY_LABELS
+from app.core.enums import CATEGORY_LABELS, CONDITION_LABELS, URGENCY_LABELS
 
 router = APIRouter(tags=["meta"])
 

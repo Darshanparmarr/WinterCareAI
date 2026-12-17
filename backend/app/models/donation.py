@@ -5,7 +5,7 @@ from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Strin
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, enum_column
-from app.models.enums import DonationStatus, ItemCategory, ItemCondition
+from app.core.enums import DonationStatus, ItemCategory, ItemCondition
 
 if TYPE_CHECKING:
     from app.models.matching import DistributionRecord

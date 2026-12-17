@@ -1,0 +1,16 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /priority",
+  "rawPath": "/priority",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/priority"
+    }
+  },
+  "isBase64Encoded": false,
+  "body": "{\"urgency\": \"critical\", \"people_affected\": 60, \"city\": \"Leh\", \"submitted_at\": \"2026-12-17T04:00:00Z\", \"as_of\": \"2026-12-17T10:00:00Z\", \"description\": \"Sixty people in temporary housing have no thermal layers. Night temperatures are below -15 °C.\", \"items\": [{\"category\": \"thermal_wear\", \"requested\": 30}, {\"category\": \"gloves\", \"requested\": 25}], \"eligible_stock\": {\"thermal_wear\": 25}}"
+}

@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.deps import AdminUser, DbSession
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 from app.schemas.admin import InventoryOut, OrganizationOut
 from app.schemas.user import UserOut, UserStatusUpdate
 from app.services import accounts

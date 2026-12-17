@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.database.base import utcnow
 from app.models import Organization, User
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 from app.services.errors import ConflictError, NotFoundError
 
 

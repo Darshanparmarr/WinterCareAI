@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
 from app.ai.priority import PriorityInput, analyse_priority, level_for
-from app.models.enums import ItemCategory as C
-from app.models.enums import Urgency
+from app.core.enums import ItemCategory as C
+from app.core.enums import Urgency
 
 NOW = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
 

@@ -7,7 +7,7 @@ from app.core.config import Settings
 from app.core.locations import get_city
 from app.core.security import create_access_token, dummy_password_hash, hash_password, verify_password
 from app.models import Organization, User
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 from app.schemas.user import LoginRequest, RegisterRequest, TokenResponse, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])

@@ -4,7 +4,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.models.enums import (
+from app.core.enums import (
     AssignmentStatus,
     DistributionStatus,
     ItemCategory,

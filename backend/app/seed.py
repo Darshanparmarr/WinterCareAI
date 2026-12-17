@@ -20,7 +20,7 @@ from app.core.security import hash_password
 from app.database.base import Base
 from app.database.session import SessionLocal, engine
 from app.models import Organization, User
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 from app.schemas.donation import DonationCreate
 from app.schemas.relief_request import RequestCreate
 from app.services import donations, relief_requests

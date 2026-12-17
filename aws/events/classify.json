@@ -1,0 +1,16 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /classify",
+  "rawPath": "/classify",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/classify"
+    }
+  },
+  "isBase64Encoded": false,
+  "body": "{\"description\": \"4 sleeping bags rated to -10 °C and 10 pairs of socks, unused.\", \"items\": [{\"category\": \"sleeping_bag\", \"condition\": \"new\", \"quantity\": 4}]}"
+}

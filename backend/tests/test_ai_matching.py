@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
 from app.ai.matching import Lot, Need, recommend
-from app.models.enums import ItemCategory as C
-from app.models.enums import ItemCondition as Q
+from app.core.enums import ItemCategory as C
+from app.core.enums import ItemCondition as Q
 
 SHELTER = (31.1048, 77.1734)  # Snowline Relief Collective, Shimla
 T0 = datetime(2026, 12, 17, 9, 0, tzinfo=UTC)

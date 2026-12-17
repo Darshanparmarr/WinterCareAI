@@ -25,7 +25,7 @@ from datetime import datetime
 
 from app.ai.geo import distance_km
 from app.ai.policy import condition_problem
-from app.models.enums import CATEGORY_LABELS, CONDITION_LABELS, ItemCategory, ItemCondition
+from app.core.enums import CATEGORY_LABELS, CONDITION_LABELS, ItemCategory, ItemCondition
 
 CONDITION_POINTS = {ItemCondition.NEW: 20, ItemCondition.LIKE_NEW: 18, ItemCondition.GOOD: 15, ItemCondition.FAIR: 8}
 _PROXIMITY_BANDS = (

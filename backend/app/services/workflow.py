@@ -5,8 +5,8 @@ from enum import StrEnum
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.models.enums import DonationStatus as D
-from app.models.enums import RequestStatus as R
+from app.core.enums import DonationStatus as D
+from app.core.enums import RequestStatus as R
 from app.services.errors import ConflictError
 
 # Every status change the platform allows. Anything not listed here is rejected.

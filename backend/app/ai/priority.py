@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from app.ai import ENGINE_VERSION
 from app.ai.policy import CORE_WARMTH_ITEMS
 from app.core.locations import get_city
-from app.models.enums import CATEGORY_LABELS, ItemCategory, Urgency
+from app.core.enums import CATEGORY_LABELS, ItemCategory, Urgency
 
 LEVELS = ("low", "medium", "high", "critical")
 _LEVEL_THRESHOLDS = ((75, "critical"), (55, "high"), (35, "medium"), (0, "low"))

@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AIRecommendation, Donation, User
-from app.models.enums import DonationStatus, RecommendationStatus, UserRole
+from app.core.enums import DonationStatus, RecommendationStatus, UserRole
 from app.seed import seed
 from app.services.errors import ConflictError
 

@@ -4,7 +4,7 @@ from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, enum_column
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 
 if TYPE_CHECKING:
     from app.models.organization import Organization

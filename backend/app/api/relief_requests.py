@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 
 from app.api.deps import AdminUser, DbSession, OrganizationOrAdmin, OrganizationUser
-from app.models.enums import RequestStatus
+from app.core.enums import RequestStatus
 from app.schemas.common import ReasonBody
 from app.schemas.relief_request import ReliefRequestOut, RequestCreate
 from app.services import relief_requests as service

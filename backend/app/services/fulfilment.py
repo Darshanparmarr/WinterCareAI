@@ -22,7 +22,7 @@ from app.models import (
     User,
     VolunteerAssignment,
 )
-from app.models.enums import (
+from app.core.enums import (
     ACTIVE_ASSIGNMENT_STATUSES,
     CATEGORY_LABELS,
     AssignmentStatus,

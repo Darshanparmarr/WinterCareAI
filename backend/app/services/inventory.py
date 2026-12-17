@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Donation, DonationItem, InventoryMovement, ReliefRequest, RequestItem, User
-from app.models.enums import CATEGORY_LABELS, DonationStatus, MovementType, RequestStatus
+from app.core.enums import CATEGORY_LABELS, DonationStatus, MovementType, RequestStatus
 
 # Donations whose items count as received stock (approved and beyond).
 IN_STOCK_STATUSES = (DonationStatus.APPROVED, DonationStatus.ASSIGNED, DonationStatus.COLLECTED, DonationStatus.DELIVERED)

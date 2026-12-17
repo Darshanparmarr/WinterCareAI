@@ -1,0 +1,16 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /priority",
+  "rawPath": "/priority",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/priority"
+    }
+  },
+  "isBase64Encoded": false,
+  "body": "{\"urgency\": \"extreme\", \"city\": \"Leh\"}"
+}

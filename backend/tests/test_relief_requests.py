@@ -1,6 +1,6 @@
 import pytest
 
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 
 NEW_REQUEST = {
     "title": "Blankets for night shelter",

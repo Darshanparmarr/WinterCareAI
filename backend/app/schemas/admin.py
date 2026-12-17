@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from app.models.enums import ItemCategory, MovementType
+from app.core.enums import ItemCategory, MovementType
 from app.schemas.common import ORMModel, UtcDatetime
 from app.schemas.user import UserBrief
 

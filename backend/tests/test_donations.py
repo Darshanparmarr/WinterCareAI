@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from app.models import DonationItem, InventoryMovement
-from app.models.enums import MovementType, UserRole
+from app.core.enums import MovementType, UserRole
 
 NEW_DONATION = {
     "description": "I have 10 warm blankets and 5 woollen sweaters in good condition.",
@@ -108,7 +108,7 @@ def test_donation_cannot_be_approved_twice(client, donor, admin, auth, db):
 def test_simultaneous_approvals_only_apply_once(client, donor, admin, auth, session_factory):
     """Two admins load the same PENDING donation; the slower one must be refused, not double-count stock."""
     from app.models import Donation
-    from app.models.enums import DonationStatus
+    from app.core.enums import DonationStatus
     from app.services.errors import ConflictError
     from app.services.workflow import change_status
 

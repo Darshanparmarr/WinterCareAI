@@ -3,7 +3,7 @@ from typing import Any
 from pydantic import BaseModel, Field, computed_field, field_validator
 
 from app.core.locations import get_city
-from app.models.enums import DistributionStatus, DonationStatus, ItemCategory, ItemCondition
+from app.core.enums import DistributionStatus, DonationStatus, ItemCategory, ItemCondition
 from app.schemas.common import ORMModel, Text, UtcDatetime
 from app.schemas.user import UserBrief
 

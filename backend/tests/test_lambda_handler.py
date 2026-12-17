@@ -1,0 +1,238 @@
+"""The AWS Lambda adapter for the AI engine (app/ai/lambda_handler.py) and its packaging.
+
+These run in the normal test suite without Docker. The same sample events in aws/events are
+used with `sam local invoke` against the real Lambda runtime.
+"""
+
+import base64
+import json
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from app.ai import ENGINE_VERSION, lambda_handler
+from app.ai.lambda_handler import handler
+from app.ai.matching import Lot, Need, recommend
+from app.ai.priority import PriorityInput, analyse_priority
+from app.core.enums import ItemCategory, ItemCondition, Urgency
+
+AWS_DIR = Path(__file__).resolve().parents[2] / "aws"
+
+
+def sample(name: str) -> dict:
+    return json.loads((AWS_DIR / "events" / name).read_text(encoding="utf-8"))
+
+
+def http_event(method: str, path: str, body=None, *, raw: str | None = None) -> dict:
+    return {
+        "rawPath": path,
+        "requestContext": {"http": {"method": method}},
+        "body": raw if raw is not None else (None if body is None else json.dumps(body)),
+    }
+
+
+def call(event: dict) -> tuple[int, dict]:
+    response = handler(event, None)
+    assert response["headers"]["Content-Type"] == "application/json"
+    return response["statusCode"], json.loads(response["body"])
+
+
+# --- Sample events (also used with sam local invoke) -----------------------------------
+
+
+def test_health():
+    status, body = call(sample("health.json"))
+    assert status == 200
+    assert body == {"status": "ok", "service": "WinterCare AI engine", "engine": ENGINE_VERSION, "runtime": "aws-lambda"}
+
+
+def test_classify_sample_flags_unlisted_socks():
+    status, body = call(sample("classify.json"))
+    assert status == 200
+    assert body["status"] == "review"
+    assert [(i["category"], i["quantity"]) for i in body["items"]] == [("sleeping_bag", 4), ("socks", 10)]
+    assert any(c["category"] == "socks" and c["level"] == "warning" for c in body["checks"])
+
+
+def test_priority_sample_matches_the_engine_called_directly():
+    status, body = call(sample("priority.json"))
+    assert status == 200
+    expected = analyse_priority(
+        PriorityInput(
+            urgency=Urgency.CRITICAL,
+            people_affected=60,
+            city="Leh",
+            submitted_at=datetime(2026, 12, 17, 4, tzinfo=UTC),
+            description="Sixty people in temporary housing have no thermal layers. Night temperatures are below -15 °C.",
+            requested={ItemCategory.THERMAL_WEAR: 30, ItemCategory.GLOVES: 25},
+            remaining={ItemCategory.THERMAL_WEAR: 30, ItemCategory.GLOVES: 25},
+            eligible_stock={ItemCategory.THERMAL_WEAR: 25},
+        ),
+        now=datetime(2026, 12, 17, 10, tzinfo=UTC),
+    )
+    assert body == expected
+    assert body["level"] == "critical"
+    assert body["human_review"] == "required"
+    assert sum(f["max_points"] for f in body["factors"]) == 100
+
+
+def test_match_sample_reproduces_the_worked_example():
+    status, body = call(sample("match.json"))
+    assert status == 200
+    assert body["human_review"] == "required"
+    by_item = {need["request_item_id"]: need for need in body["needs"]}
+
+    blankets = by_item[1]
+    assert [(p["donation_id"], p["quantity"]) for p in blankets["proposals"]] == [(1, 15), (2, 5)]
+    assert blankets["recommended"] == 20 and blankets["unmet"] == 0
+    assert all(p["explanation"] and len(p["factors"]) == 4 for p in blankets["proposals"])
+
+    thermals = by_item[2]
+    assert [(p["donation_id"], p["quantity"]) for p in thermals["proposals"]] == [(4, 25)]
+    assert thermals["unmet"] == 5
+    assert [(e["donation_id"], "hygiene" in e["reason"]) for e in thermals["excluded"]] == [(5, True)]
+
+    # The more urgent request is served first.
+    assert [need["request_id"] for need in body["needs"]] == [2, 1]
+
+
+def test_match_result_is_the_engine_result():
+    """The Lambda adds no logic of its own: same proposals as calling recommend() in-process."""
+    payload = json.loads(sample("match.json")["body"])
+    needs = [
+        Need(**{**n, "category": ItemCategory(n["category"]), "priority_score": float(n["priority_score"]),
+                "submitted_at": datetime.fromisoformat(n["submitted_at"])})
+        for n in payload["needs"]
+    ]
+    lots = [
+        Lot(**{**lot, "category": ItemCategory(lot["category"]), "condition": ItemCondition(lot["condition"]),
+               "latitude": float(lot["latitude"]), "longitude": float(lot["longitude"])})
+        for lot in payload["lots"]
+    ]
+    direct = recommend(needs, lots)
+    _, body = call(sample("match.json"))
+    assert [[(p["donation_item_id"], p["quantity"], p["score"]) for p in n["proposals"]] for n in body["needs"]] == [
+        [(p.donation_item_id, p.quantity, p.score) for p in r.proposals] for r in direct
+    ]
+
+
+def test_blocked_pairs_are_never_proposed():
+    payload = json.loads(sample("match.json")["body"])
+    payload["blocked_pairs"] = [[1, 1]]  # an admin rejected donation item 1 for request item 1
+    status, body = call(http_event("POST", "/match", payload))
+    assert status == 200
+    blankets = next(n for n in body["needs"] if n["request_item_id"] == 1)
+    assert [(p["donation_id"], p["quantity"]) for p in blankets["proposals"]] == [(2, 10)]
+    assert blankets["unmet"] == 10
+    assert any(e["donation_id"] == 1 and "rejected" in e["reason"] for e in blankets["excluded"])
+
+
+# --- Validation ---------------------------------------------------------------------------
+
+
+def test_invalid_sample_returns_readable_400():
+    status, body = call(sample("invalid.json"))
+    assert status == 400
+    assert body == {"error": "urgency must be one of: low, medium, high, critical."}
+
+
+@pytest.mark.parametrize(
+    ("path", "payload", "message"),
+    [
+        ("/classify", {}, "body.description is required."),
+        ("/classify", {"description": "ab"}, "description must be text of 3 to 1000 characters."),
+        ("/classify", {"description": "4 blankets", "items": [{"category": "blanket", "condition": "new", "quantity": True}]},
+         "items[0].quantity must be a whole number from 1 to 1000000."),
+        ("/classify", {"description": "4 blankets", "items": [{"category": "rug", "condition": "new", "quantity": 4}]},
+         "items[0].category must be one of:"),
+        ("/priority", {"urgency": "high", "city": "Leh", "submitted_at": "yesterday", "description": "Cold."},
+         "submitted_at must be an ISO 8601 date-time"),
+        ("/priority", {"urgency": "high", "city": "Leh", "submitted_at": "2026-12-17T04:00:00Z", "description": "Cold.",
+                       "items": [{"category": "blanket", "requested": 5, "remaining": 6}]},
+         "items[0].remaining must be a whole number from 0 to 5."),
+        ("/priority", {"urgency": "high", "city": "Leh", "submitted_at": "2026-12-17T04:00:00Z", "description": "Cold.",
+                       "items": [{"category": "blanket", "requested": 5}, {"category": "blanket", "requested": 2}]},
+         "items[1].category: blanket is listed twice."),
+        ("/match", {"needs": [], "lots": "none"}, "lots must be a list."),
+        ("/match", {"needs": [], "lots": [], "blocked_pairs": [[1]]}, "blocked_pairs[0] must be [request_item_id, donation_item_id]."),
+    ],
+)
+def test_bad_input_is_rejected_with_a_message(path, payload, message):
+    status, body = call(http_event("POST", path, payload))
+    assert status == 400
+    assert body["error"].startswith(message)
+
+
+def test_duplicate_ids_are_rejected():
+    payload = json.loads(sample("match.json")["body"])
+    payload["lots"].append(dict(payload["lots"][0]))
+    status, body = call(http_event("POST", "/match", payload))
+    assert (status, body) == (400, {"error": "lots contains a duplicate id."})
+
+
+def test_list_size_is_capped():
+    payload = {"description": "blankets", "items": [{"category": "blanket", "condition": "new", "quantity": 1}] * 51}
+    status, body = call(http_event("POST", "/classify", payload))
+    assert (status, body) == (400, {"error": "items may hold at most 50 entries."})
+
+
+@pytest.mark.parametrize(("raw", "message"), [("{not json", "valid JSON"), ("[1, 2]", "a JSON object")])
+def test_body_must_be_a_json_object(raw, message):
+    status, body = call(http_event("POST", "/classify", raw=raw))
+    assert status == 400
+    assert message in body["error"]
+
+
+# --- Routing and event formats ------------------------------------------------------------
+
+
+def test_unknown_route_and_wrong_method():
+    assert call(http_event("GET", "/secrets"))[0] == 404
+    assert call(http_event("GET", "/classify")) == (405, {"error": "Method not allowed."})
+
+
+def test_rest_api_event_with_stage_prefix_and_base64_body():
+    """REST API (payload 1.0) events, e.g. /Prod/classify, and binary-safe bodies work too."""
+    body = json.dumps({"description": "10 blankets, brand new"}).encode()
+    event = {"httpMethod": "POST", "path": "/Prod/classify", "isBase64Encoded": True, "body": base64.b64encode(body).decode()}
+    status, result = call(event)
+    assert status == 200
+    assert result["items"][0]["category"] == "blanket"
+
+
+def test_unexpected_errors_do_not_leak_details(monkeypatch, caplog):
+    def broken(_body):
+        raise RuntimeError("database password is hunter2")
+
+    monkeypatch.setitem(lambda_handler.ROUTES, ("GET", "health"), broken)
+    status, body = call(http_event("GET", "/health"))
+    assert (status, body) == (500, {"error": "Internal error in the AI engine."})
+    assert "hunter2" in caplog.text  # in the function's log for the operator, not in the response
+
+
+# --- Packaging ------------------------------------------------------------------------------
+
+
+def test_staged_package_is_the_engine_only(tmp_path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("stage_engine", AWS_DIR / "stage_engine.py")
+    stage_engine = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stage_engine)
+
+    files = stage_engine.stage(tmp_path / "engine")  # also runs the standard-library-only import check
+    staged = sorted(p.relative_to(tmp_path / "engine").as_posix() for p in (tmp_path / "engine").rglob("*") if p.is_file())
+    assert staged == sorted(files)
+    assert "app/ai/lambda_handler.py" in staged
+    assert not any(name.endswith((".env", ".db")) or "/models/" in name or "/api/" in name for name in staged)
+
+
+def test_template_points_at_the_handler_and_staged_code():
+    template = (AWS_DIR / "template.yaml").read_text(encoding="utf-8")
+    assert re.search(r"^\s+Handler: app\.ai\.lambda_handler\.handler$", template, re.M)
+    assert re.search(r"^\s+CodeUri: \.build/engine/$", template, re.M)
+    assert re.search(r"^\s+Runtime: python3\.13$", template, re.M)
+    routes = set(re.findall(r"Path: (/\w+)\s+Method: (\w+)", template))
+    assert routes == {(f"/{route}", method) for method, route in lambda_handler.ROUTES}

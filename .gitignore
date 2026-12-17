@@ -33,3 +33,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# --- AWS SAM staged Lambda source (aws/stage_engine.py) ---
+aws/.build/

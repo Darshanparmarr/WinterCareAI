@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.locations import get_city
 from app.database.base import utcnow
 from app.models import Organization, ReliefRequest, RequestItem, User
-from app.models.enums import RequestStatus, UserRole
+from app.core.enums import RequestStatus, UserRole
 from app.schemas.relief_request import RequestCreate
 from app.services.ai_analysis import eligible_stock, matchable_items, refresh_priority
 from app.services.errors import ConflictError, NotFoundError, PermissionDeniedError

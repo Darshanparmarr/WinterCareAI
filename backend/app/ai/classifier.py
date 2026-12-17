@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass
 
 from app.ai import ENGINE_VERSION
-from app.models.enums import CATEGORY_LABELS, CONDITION_LABELS, ItemCategory, ItemCondition
+from app.core.enums import CATEGORY_LABELS, CONDITION_LABELS, ItemCategory, ItemCondition
 
 # --- Lexicon -------------------------------------------------------------------------------
 

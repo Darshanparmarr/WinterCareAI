@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.locations import get_city
 from app.database.base import utcnow
 from app.models import DistributionRecord, Donation, DonationItem, ReliefRequest, RequestItem, User
-from app.models.enums import DonationStatus, MovementType, UserRole
+from app.core.enums import DonationStatus, MovementType, UserRole
 from app.schemas.donation import DonationCreate
 from app.services.ai_analysis import classify
 from app.services.errors import ConflictError, NotFoundError

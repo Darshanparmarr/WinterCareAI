@@ -1,4 +1,4 @@
-from app.models.enums import UserRole
+from app.core.enums import UserRole
 from tests.constants import PASSWORD
 
 DONOR = {"full_name": "Priya Mehta", "email": "Priya@Example.org", "password": "Winter2026", "role": "donor"}

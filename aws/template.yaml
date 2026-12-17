@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  WinterCare AI: the rule-based decision-support engine (donation classification, request
+  priority, donation-to-request matching) as an AWS Lambda function behind an HTTP API.
+  Built and run locally with the AWS SAM CLI (sam build, sam local invoke, sam local start-api).
+  This project does not deploy it to AWS.
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures:
+      - x86_64
+    MemorySize: 256
+    Timeout: 10
+
+Resources:
+  AiEngineFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: WinterCare AI engine (rules-v1). It only recommends; a human approves every allocation.
+      # Staged by aws/stage_engine.py: the engine's own modules from backend/app, standard library only.
+      CodeUri: .build/engine/
+      Handler: app.ai.lambda_handler.handler
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            Path: /health
+            Method: GET
+        Classify:
+          Type: HttpApi
+          Properties:
+            Path: /classify
+            Method: POST
+        Priority:
+          Type: HttpApi
+          Properties:
+            Path: /priority
+            Method: POST
+        Match:
+          Type: HttpApi
+          Properties:
+            Path: /match
+            Method: POST
