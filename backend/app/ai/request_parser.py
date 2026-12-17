@@ -250,7 +250,7 @@ _NUMBERS: dict[str, float | tuple[str, int]] = {
     "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhah": 6, "chhe": 6,
     "saat": 7, "aath": 8, "nau": 9, "das": 10, "gyarah": 11, "barah": 12, "baarah": 12, "terah": 13, "chaudah": 14,
     "pandrah": 15, "solah": 16, "satrah": 17, "atharah": 18, "unnis": 19, "bees": 20, "pachchis": 25,
-    "pachees": 25, "pachis": 25, "tees": 30, "chalis": 40, "chaalis": 40, "pachas": 50, "pachaas": 50, "saath": 60,
+    "pachees": 25, "pachis": 25, "tees": 30, "chalis": 40, "chaalis": 40, "chalees": 40, "chaalees": 40, "pachas": 50, "pachaas": 50, "saath": 60,
     "sattar": 70, "assi": 80, "nabbe": 90, "dedh": 1.5, "dhai": 2.5, "dhaai": 2.5,
     "sau": ("x", 100), "hazaar": ("x", 1000), "hazar": ("x", 1000), "darjan": ("x", 12),
     # Hindi

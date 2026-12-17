@@ -76,6 +76,22 @@ def test_spelling_variants_are_one_word():
         assert items(parse_request(f"10 {spelling}")) == [("socks", 10)], spelling
     for spelling in ("कंबल", "कम्बल", "रज़ाई", "रजाई", "razai", "kambalon", "quilts", "blankets"):
         assert items(parse_request(f"10 {spelling}")) == [("blanket", 10)], spelling
+    for spelling in ("chalis", "chaalis", "chalees", "chaalees", "चालीस", "forty"):
+        assert items(parse_request(f"{spelling} kambal")) == [("blanket", 40)], spelling
+
+
+def test_the_shelter_request_in_roman_script():
+    result = parse_request(
+        "Hamein Dilli ke rain basere mein saath logon ke liye chaalees kambal aur bees jacket chahiye. "
+        "Aaj raat bahut thand hai, turant zaroorat hai."
+    )
+    assert result["language"] == "hinglish"
+    assert items(result) == [("blanket", 40), ("jacket", 20)]
+    assert result["items"][0]["evidence"] == "chaalees kambal"
+    assert (result["people_affected"], result["urgency"], result["city"], result["place"]) == (
+        60, "critical", "Delhi", "night shelter"
+    )
+    assert result["status"] == "parsed"
 
 
 def test_the_same_item_said_twice_is_added_up_and_quoted_as_written():
