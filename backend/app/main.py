@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import models as _models  # noqa: F401 - registers every table on Base.metadata
-from app.api import admin, ai, auth, distributions, donations, matching, meta, relief_requests, weather
+from app.api import admin, ai, auth, distributions, donations, matching, meta, relief_requests, warmth_map, weather
 from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.database.base import Base
@@ -62,5 +62,6 @@ for router in (
     matching.router,
     distributions.router,
     weather.router,
+    warmth_map.router,
 ):
     app.include_router(router, prefix="/api")

@@ -41,6 +41,14 @@
       transform: translateX(-50%);
     }
   }
+
+  /* Warmth Map: dashed flows that are still moving crawl towards their destination. */
+  --animate-dash-flow: dash-flow 1.2s linear infinite;
+  @keyframes dash-flow {
+    to {
+      stroke-dashoffset: -22;
+    }
+  }
 }
 
 @layer base {

@@ -11,7 +11,6 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.core.config import get_settings
 from app.core.enums import UserRole
 from app.core.locations import all_cities
 from app.models import User
@@ -26,19 +25,6 @@ DEMO_LEVELS = {
     "watch": {"Jaipur", "Mussoorie"},
     "normal": {"Jammu", "Dharamshala", "Nainital", "Gangtok", "Darjeeling", "Shillong"},
 }
-
-
-@pytest.fixture
-def use_weather(monkeypatch):
-    """Switch the WEATHER setting for one test (the suite runs with WEATHER=off)."""
-    weather.clear_cache()
-
-    def _use(mode: str, **extra):
-        settings = get_settings().model_copy(update={"weather": mode, **extra})
-        monkeypatch.setattr(weather, "get_settings", lambda: settings)
-
-    yield _use
-    weather.clear_cache()
 
 
 def open_meteo_body(lows: dict[str, list] | None = None) -> list[dict]:

@@ -1,11 +1,14 @@
 """Seed the database with realistic, reproducible demo data.
 
 Usage (from backend/):
-    .\\.venv\\Scripts\\python.exe -m app.seed           # only if the database is empty
-    .\\.venv\\Scripts\\python.exe -m app.seed --reset   # wipe and re-create everything
+    .\\.venv\\Scripts\\python.exe -m app.seed                     # only if the database is empty
+    .\\.venv\\Scripts\\python.exe -m app.seed --reset             # wipe and re-create everything
+    .\\.venv\\Scripts\\python.exe -m app.seed --reset --minimal   # the worked example only
 
-All demo accounts use the password DEMO_PASSWORD. Data is created through the same
-service functions the API uses, so it obeys every business rule.
+The worked example (this file) is what the tests use. The full demo adds the cold-wave
+story across 13 cities (app/seed_story.py) for the Warmth Map. All demo accounts use the
+password DEMO_PASSWORD. Data is created through the same service functions the API uses,
+so it obeys every business rule.
 """
 
 import argparse
@@ -23,6 +26,7 @@ from app.models import Organization, User
 from app.core.enums import UserRole
 from app.schemas.donation import DonationCreate
 from app.schemas.relief_request import RequestCreate
+from app.seed_story import Story, add_history, add_open_needs, add_people
 from app.services import donations, relief_requests
 
 DEMO_PASSWORD = "WinterCare@2026"
@@ -49,7 +53,8 @@ def _organization(owner: User, name: str, city_name: str, verified: bool, coords
     )
 
 
-def seed(db: Session) -> dict[str, int]:
+def seed(db: Session, *, story: bool = False) -> dict[str, int]:
+    """The worked example; with `story`, also the cold-wave story layer (app/seed_story.py)."""
     password_hash = hash_password(DEMO_PASSWORD)  # hash once, reuse for every demo account
 
     admin = _user(db, "admin@wintercare.demo", "Asha Iyer", UserRole.ADMIN, password_hash)
@@ -64,7 +69,11 @@ def seed(db: Session) -> dict[str, int]:
     _organization(kavya, "Snowline Relief Collective", "Shimla", verified=True, coords=SHIMLA_SHELTER)
     _organization(tenzin, "Frostpeak Community Kitchen", "Leh", verified=True)
     _organization(meera, "Pinewood Night Shelter", "Manali", verified=False)  # awaits admin verification
+    if story:
+        cold_wave_story = Story(db, admin, add_people(db, password_hash))
     db.commit()
+    if story:
+        add_history(cold_wave_story)  # before the worked example, so its matching run sees only the history
 
     def donate(donor, description, city, items, coords=None):
         data = DonationCreate(
@@ -144,6 +153,8 @@ def seed(db: Session) -> dict[str, int]:
         80,
         [("woollen_cap", 40), ("socks", 60)],
     )
+    if story:
+        add_open_needs(cold_wave_story)
 
     return {
         "users": db.scalar(select(func.count(User.id))),
@@ -155,6 +166,7 @@ def seed(db: Session) -> dict[str, int]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Seed WinterCare AI demo data.")
     parser.add_argument("--reset", action="store_true", help="drop all tables and re-create them first")
+    parser.add_argument("--minimal", action="store_true", help="only the worked example, without the cold-wave story")
     args = parser.parse_args()
 
     if args.reset:
@@ -165,7 +177,7 @@ def main() -> int:
         if db.scalar(select(func.count(User.id))) and not args.reset:
             print("The database already contains data. Run with --reset to wipe and re-seed it.")
             return 1
-        counts = seed(db)
+        counts = seed(db, story=not args.minimal)
 
     print(f"Seeded {counts['users']} users, {counts['donations']} donations, {counts['requests']} relief requests.")
     print(f"All demo accounts use the password: {DEMO_PASSWORD}")

@@ -23,6 +23,11 @@ import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import SectionHeading from '../components/ui/SectionHeading'
+import WarmthCounters from '../components/warmth/WarmthCounters'
+import WarmthMap from '../components/warmth/WarmthMap'
+import { SourceTag } from '../components/weather/ColdWaveTicker'
+import { useApiResource } from '../hooks/useApiResource'
+import { getPublicWarmthMap } from '../services/warmthService'
 import { ROLE_META, ROLES, SELF_REGISTER_ROLES } from '../utils/roles'
 
 const HERO_POINTS = ['Explainable matches', 'Human approval on every allocation', 'No double allocation']
@@ -149,6 +154,60 @@ function Hero() {
       </div>
 
       <WinterHills className="pointer-events-none absolute inset-x-0 bottom-0 h-44 w-full sm:h-56" />
+    </section>
+  )
+}
+
+/** The public Warmth Map: city totals and approved flows only, never names or addresses. */
+function WarmthMapSection() {
+  const { data, error } = useApiResource(getPublicWarmthMap, 'public-warmth-map')
+  if (error) return null // the landing page stands without it
+
+  return (
+    <section aria-labelledby="warmth-map-title" className="mx-auto max-w-6xl px-5 pt-20 sm:px-8 lg:pt-24">
+      <div className="max-w-2xl">
+        <p className="text-sm font-semibold tracking-wide text-orange-700 uppercase">Live warmth map</p>
+        <h2 id="warmth-map-title" className="mt-2 font-display text-3xl font-semibold tracking-tight text-charcoal-900 sm:text-4xl">
+          See the cold coming, and warmth moving to meet it.
+        </h2>
+        <p className="mt-4 text-base leading-relaxed text-charcoal-500 sm:text-lg">
+          Every city WinterCare covers, coloured by its cold-wave outlook and sized by what it still needs. Lines show
+          donated items delivered and on their way.
+        </p>
+      </div>
+
+      {data ? (
+        <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
+          <Card className="p-4 sm:p-5">
+            <WarmthMap data={data} />
+          </Card>
+          <div className="flex flex-col gap-4">
+            <WarmthCounters totals={data.totals} />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-charcoal-500">
+              <SourceTag outlook={data.weather} />
+              {data.weather.attribution && (
+                <a
+                  href={data.weather.attribution.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-frost-700 underline-offset-2 hover:underline"
+                >
+                  {data.weather.attribution.text}
+                </a>
+              )}
+            </div>
+            <p className="flex items-start gap-2 text-sm leading-relaxed text-charcoal-500">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+              <span>
+                City totals only: no names, addresses or individual requests. A line appears once an administrator has
+                approved the allocation.
+              </span>
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-10 h-[28rem] animate-pulse rounded-2xl bg-cream-200/60" aria-hidden="true" />
+      )}
     </section>
   )
 }
@@ -321,6 +380,7 @@ export default function LandingPage() {
   return (
     <>
       <Hero />
+      <WarmthMapSection />
       <ProblemSection />
       <AiSection />
       <FlowSection />

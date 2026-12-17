@@ -57,22 +57,24 @@ def classify(donation: Donation) -> None:
     )
 
 
+def priority_input(request: ReliefRequest, stock: dict[ItemCategory, int], forecast: Forecast | None) -> PriorityInput:
+    return PriorityInput(
+        urgency=request.urgency,
+        people_affected=request.people_affected,
+        city=request.city,
+        submitted_at=as_utc(request.created_at),
+        description=request.description,
+        requested={item.category: item.quantity_requested for item in request.items},
+        remaining={item.category: item.quantity_remaining for item in request.items},
+        eligible_stock=stock,
+        forecast=forecast,
+    )
+
+
 def refresh_priority(request: ReliefRequest, stock: dict[ItemCategory, int], forecast: Forecast | None) -> None:
     """(Re)compute the AI priority analysis from current needs, stock and the city's forecast
     (from app/services/weather.py; None when no forecast is in use)."""
-    result = analyse_priority(
-        PriorityInput(
-            urgency=request.urgency,
-            people_affected=request.people_affected,
-            city=request.city,
-            submitted_at=as_utc(request.created_at),
-            description=request.description,
-            requested={item.category: item.quantity_requested for item in request.items},
-            remaining={item.category: item.quantity_remaining for item in request.items},
-            eligible_stock=stock,
-            forecast=forecast,
-        )
-    )
+    result = analyse_priority(priority_input(request, stock, forecast))
     request.ai_priority_score = result["score"]
     request.ai_priority_level = result["level"]
     request.ai_priority_factors = result

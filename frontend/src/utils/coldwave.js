@@ -28,6 +28,14 @@ export const COLD_WAVE_LEVELS = {
   },
 }
 
+/** Marker fill on the Warmth Map, by cold-wave level (same IMD-style codes as the badges). */
+export const LEVEL_FILL = {
+  normal: '#8aa6bf', // frost-400
+  watch: '#fbbf24', // amber-400
+  cold_wave: '#f97316', // orange-500
+  severe_cold_wave: '#dc2626', // red-600
+}
+
 /** Per-night cell colour: a single night is either normal, cold wave or severe by IMD's criteria. */
 export function nightCellClass(level) {
   return COLD_WAVE_LEVELS[level]?.cell ?? 'bg-cream-200/70 text-charcoal-700'

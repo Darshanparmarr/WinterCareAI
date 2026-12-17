@@ -20,6 +20,7 @@ from app.database.base import Base  # noqa: E402
 from app.database.session import enable_sqlite_foreign_keys, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Organization, User  # noqa: E402
+from app.services import weather  # noqa: E402
 from app.core.enums import UserRole  # noqa: E402
 from tests.constants import PASSWORD  # noqa: E402
 
@@ -92,3 +93,16 @@ def auth():
         return {"Authorization": f"Bearer {token}"}
 
     return _auth
+
+
+@pytest.fixture
+def use_weather(monkeypatch):
+    """Switch the WEATHER setting for one test (the suite runs with WEATHER=off)."""
+    weather.clear_cache()
+
+    def _use(mode: str, **extra):
+        settings = get_settings().model_copy(update={"weather": mode, **extra})
+        monkeypatch.setattr(weather, "get_settings", lambda: settings)
+
+    yield _use
+    weather.clear_cache()
