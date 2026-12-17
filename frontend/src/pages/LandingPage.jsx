@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   BadgeCheck,
+  BellRing,
   Boxes,
   CircleCheck,
   FileSpreadsheet,
@@ -17,6 +18,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { Link } from 'react-router'
+import { AppealGrid } from '../components/appeals/AppealsPanel'
 import WinterHills from '../components/illustrations/WinterHills'
 import MatchPreviewCard from '../components/landing/MatchPreviewCard'
 import Badge from '../components/ui/Badge'
@@ -27,7 +29,11 @@ import WarmthCounters from '../components/warmth/WarmthCounters'
 import WarmthMap from '../components/warmth/WarmthMap'
 import { SourceTag } from '../components/weather/ColdWaveTicker'
 import { useApiResource } from '../hooks/useApiResource'
+import { useAuth } from '../hooks/useAuth'
+import { getPublicAppeals } from '../services/appealService'
 import { getPublicWarmthMap } from '../services/warmthService'
+import { appealState, runLabel } from '../utils/appeals'
+import { formatDateTime } from '../utils/format'
 import { ROLE_META, ROLES, SELF_REGISTER_ROLES } from '../utils/roles'
 
 const HERO_POINTS = ['Explainable matches', 'Human approval on every allocation', 'No double allocation']
@@ -212,6 +218,58 @@ function WarmthMapSection() {
   )
 }
 
+/** Tonight's warmth appeals from the cold-wave watch: what cities in the cold's path still need. */
+function AppealsSection() {
+  const { user } = useAuth()
+  const { data, error } = useApiResource(getPublicAppeals, 'public-appeals')
+  if (error || !data?.run || data.appeals.length === 0) return null // nothing to ask for tonight
+
+  function action(appeal) {
+    if (user?.role === ROLES.DONOR) {
+      return (
+        <Button to="/app/donations" state={appealState(appeal)} size="sm" className="w-full">
+          <HandHeart className="size-4" aria-hidden="true" />
+          Donate for {appeal.city}
+        </Button>
+      )
+    }
+    if (user) return null
+    return (
+      <Button to="/register?role=donor" variant="secondary" size="sm" className="w-full">
+        <HandHeart className="size-4 text-orange-700" aria-hidden="true" />
+        Donate warmth
+      </Button>
+    )
+  }
+
+  return (
+    <section aria-labelledby="appeals-title" className="mx-auto max-w-6xl px-5 pt-20 sm:px-8 lg:pt-24">
+      <div className="max-w-2xl">
+        <p className="flex items-center gap-1.5 text-sm font-semibold tracking-wide text-orange-700 uppercase">
+          <BellRing className="size-4" aria-hidden="true" />
+          Tonight&rsquo;s warmth appeals
+        </p>
+        <h2 id="appeals-title" className="mt-2 font-display text-3xl font-semibold tracking-tight text-charcoal-900 sm:text-4xl">
+          Before the cold arrives, ask for what is still missing.
+        </h2>
+        <p className="mt-4 text-base leading-relaxed text-charcoal-500 sm:text-lg">
+          Every evening at 18:00 IST, WinterCare&rsquo;s cold-wave watch reads the forecast with IMD&rsquo;s criteria, runs AI
+          matching in memory, and asks donors, in English and Hindi, for whatever donated stock cannot cover.
+        </p>
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-charcoal-500">
+          {data.forecast_source === 'demo' && <Badge tone="amber">Demo scenario, not a real forecast</Badge>}
+          <span>
+            Watch ran {formatDateTime(data.run.ran_at)} · {runLabel(data.run)}
+          </span>
+        </p>
+      </div>
+      <div className="mt-10">
+        <AppealGrid appeals={data.appeals} actionFor={action} />
+      </div>
+    </section>
+  )
+}
+
 function ProblemSection() {
   return (
     <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24">
@@ -381,6 +439,7 @@ export default function LandingPage() {
     <>
       <Hero />
       <WarmthMapSection />
+      <AppealsSection />
       <ProblemSection />
       <AiSection />
       <FlowSection />

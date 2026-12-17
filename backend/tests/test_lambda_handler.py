@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from app.ai import ENGINE_VERSION, lambda_handler
+from app.ai.appeals import RequestInfo, plan_appeals
 from app.ai.lambda_handler import handler
 from app.ai.coldwave import Forecast, Night
 from app.ai.matching import Lot, Need, recommend
@@ -152,6 +153,63 @@ def test_blocked_pairs_are_never_proposed():
 # --- Validation ---------------------------------------------------------------------------
 
 
+def test_watch_sample_raises_the_srinagar_appeal():
+    status, body = call(sample("watch.json"))
+    assert status == 200
+    assert body["summary"] == "2 cities face cold-wave conditions. Warmth is still missing in Srinagar."
+    [appeal] = body["appeals"]
+    assert appeal["message_en"] == (
+        "Cold wave in Srinagar from Tue 22 Dec, with lows down to −7 °C. Still needed: 30 sleeping bags, for 45 people."
+    )
+    assert appeal["message_hi"].startswith("श्रीनगर में मंगलवार, 22 दिसंबर से शीत लहर")
+    assert [c["city"] for c in body["covered"]] == ["Shimla"]
+
+
+def test_watch_result_is_the_engine_result():
+    payload = json.loads(sample("watch.json")["body"])
+    forecasts = {
+        city: Forecast(f["source"], tuple(Night(date.fromisoformat(n["date"]), n["low_c"]) for n in f["nights"]))
+        for city, f in payload["forecasts"].items()
+    }
+    needs = [
+        Need(**{**n, "category": ItemCategory(n["category"]), "submitted_at": datetime(2026, 12, 17, 4, tzinfo=UTC)})
+        for n in payload["needs"]
+    ]
+    lots = [Lot(**{**lot, "category": ItemCategory(lot["category"]), "condition": ItemCondition(lot["condition"])}) for lot in payload["lots"]]
+    requests = [RequestInfo(**r) for r in payload["requests"]]
+    expected = plan_appeals(forecasts, needs, lots, requests, date(2026, 12, 19))
+    assert call(sample("watch.json")) == (200, json.loads(json.dumps(expected, ensure_ascii=False)))
+
+
+def watch_body(**changes) -> dict:
+    payload = json.loads(sample("watch.json")["body"])
+    payload.update(changes)
+    return payload
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        (watch_body(today="tonight"), "today must be a date such as 2026-12-19."),
+        (watch_body(forecasts=[]), "forecasts must be an object."),
+        (watch_body(forecasts={"Leh": {"source": "guess", "nights": []}}), "forecasts.Leh.source must be one of:"),
+        (watch_body(forecasts={"Leh": {"source": "demo", "nights": [{"date": "2026-12-19", "low_c": -200}]}}),
+         "forecasts.Leh.nights[0].low_c must be a number from -90 to 60."),
+        (watch_body(requests=[{"request_id": 1, "city": "Srinagar"}, {"request_id": 1, "city": "Shimla"}]),
+         "requests contains a duplicate id."),
+        (watch_body(requests=[{"request_id": 1, "city": "Srinagar", "people_affected": 0}]),
+         "requests[0].people_affected must be a whole number from 1 to 1000000."),
+        (watch_body(requests=[{"request_id": 1, "city": "Srinagar"}]), "every need's request_id must be listed in requests."),
+        (watch_body(forecasts={f"City {i}": {"source": "demo", "nights": []} for i in range(51)}),
+         "forecasts may hold at most 50 cities."),
+    ],
+)
+def test_bad_watch_input_is_rejected_with_a_message(payload, message):
+    status, body = call(http_event("POST", "/watch", payload))
+    assert status == 400
+    assert body["error"].startswith(message)
+
+
 def test_invalid_sample_returns_readable_400():
     status, body = call(sample("invalid.json"))
     assert status == 400
@@ -248,7 +306,8 @@ def test_staged_package_is_the_engine_only(tmp_path):
     files = stage_engine.stage(tmp_path / "engine")  # also runs the standard-library-only import check
     staged = sorted(p.relative_to(tmp_path / "engine").as_posix() for p in (tmp_path / "engine").rglob("*") if p.is_file())
     assert staged == sorted(files)
-    assert "app/ai/lambda_handler.py" in staged
+    assert "app/ai/lambda_handler.py" in staged and "app/ai/appeals.py" in staged
+    assert "watch_handler.py" in staged  # the nightly watch's handler, at the top level
     assert not any(name.endswith((".env", ".db")) or "/models/" in name or "/api/" in name for name in staged)
 
 
@@ -259,6 +318,17 @@ def test_template_points_at_the_handler_and_staged_code():
     assert re.search(r"^\s+Runtime: python3\.13$", template, re.M)
     routes = set(re.findall(r"Path: (/[\w-]+)\s+Method: (\w+)", template))
     assert routes == {(f"/{route}", method) for method, route in lambda_handler.ROUTES}
+
+
+def test_template_schedules_the_nightly_watch():
+    template = (AWS_DIR / "template.yaml").read_text(encoding="utf-8")
+    watch = template[template.index("  ColdWaveWatchFunction:"):]
+    assert re.search(r"^\s+Handler: watch_handler\.handler$", watch, re.M)
+    assert re.search(r"^\s+CodeUri: \.build/engine/$", watch, re.M)
+    assert re.search(r"^\s+Type: ScheduleV2$", watch, re.M)
+    assert "ScheduleExpression: cron(0 18 * * ? *)" in watch
+    assert "ScheduleExpressionTimezone: Asia/Kolkata" in watch
+    assert sample("nightly_watch.json") == json.loads(re.search(r"Input: '(.+)'", watch).group(1))
 
 
 def priority_body(**forecast) -> dict:

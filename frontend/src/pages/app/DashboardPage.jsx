@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
+import AppealsPanel from '../../components/appeals/AppealsPanel'
 import PageHeader from '../../components/ui/PageHeader'
 import WarmthMapPanel from '../../components/warmth/WarmthMapPanel'
 import ColdWaveRadar from '../../components/weather/ColdWaveRadar'
@@ -15,15 +16,17 @@ function greeting(date = new Date()) {
 }
 
 /**
- * Role-aware overview: greeting, the Warmth Map and Cold-Wave Radar, and shortcuts into each
- * workspace section. Admins see the map first (with AI proposals and the what-if); everyone
- * else sees their shortcuts first.
+ * Role-aware overview: greeting, tonight's warmth appeals, the Warmth Map and Cold-Wave Radar,
+ * and shortcuts into each workspace section. Donors see the appeals first (with a way to answer
+ * them); admins see the map first (with AI proposals and the what-if), then the watch's report;
+ * organizations and volunteers see their shortcuts first.
  */
 export default function DashboardPage() {
   const { user } = useAuth()
   const role = ROLE_META[user.role]
   const firstName = user.full_name.split(' ')[0]
   const isAdmin = user.role === ROLES.ADMIN
+  const isDonor = user.role === ROLES.DONOR
 
   const shortcuts = (
     <section aria-labelledby="workspace-heading" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -59,8 +62,11 @@ export default function DashboardPage() {
     <>
       <PageHeader eyebrow={role.label} title={`${greeting()}, ${firstName}`} description={role.summary} />
       <div className="mt-8 space-y-8">
+        {isDonor && <AppealsPanel isDonor />}
         {!isAdmin && shortcuts}
         <WarmthMapPanel isAdmin={isAdmin} />
+        {isAdmin && <AppealsPanel isAdmin />}
+        {!isAdmin && !isDonor && <AppealsPanel />}
         <ColdWaveRadar isAdmin={isAdmin} />
         {isAdmin && shortcuts}
       </div>

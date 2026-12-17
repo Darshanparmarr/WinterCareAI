@@ -38,12 +38,27 @@ function fillMessage(result) {
   return { tone: missing || result.warnings.length > 0 ? 'warning' : 'info', text: parts.join(' ') }
 }
 
-/** Form for a donor to submit a donation. Calls onCreated(donation) on success. */
-export default function DonationForm({ onCreated, onCancel }) {
+/** "25 gloves and 5 thermal wear" from an appeal's missing items. */
+function appealItems(appeal) {
+  const parts = appeal.items.map((item) => `${item.short} ${item.label.toLowerCase()}`)
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+}
+
+/** Item lines for what the appeal's city is missing: the donor fills in quantity and condition. */
+function linesFromAppeal(appeal) {
+  return appeal.items.slice(0, MAX_LINES).map((item) => ({ ...newLine(), category: item.category }))
+}
+
+/**
+ * Form for a donor to submit a donation. Calls onCreated(donation) on success. With `appeal`
+ * (a warmth appeal from the cold-wave watch), the item lines start with what that city is
+ * missing, and the form says plainly that the donation is not earmarked.
+ */
+export default function DonationForm({ onCreated, onCancel, appeal = null }) {
   const { meta } = useMeta()
   const [description, setDescription] = useState('')
   const [city, setCity] = useState('')
-  const [lines, setLines] = useState(() => [newLine()])
+  const [lines, setLines] = useState(() => (appeal ? linesFromAppeal(appeal) : [newLine()]))
   const [errors, setErrors, clearError] = useFieldErrors()
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -99,6 +114,13 @@ export default function DonationForm({ onCreated, onCancel }) {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       {formError && <Alert tone="error">{formError}</Alert>}
+      {appeal && (
+        <Alert tone="info" title={`Answering the ${appeal.city} appeal`}>
+          {appeal.city} still needs {appealItems(appeal)}. Add how many you can give and their condition below. Donations
+          are not earmarked for one city: once an administrator approves yours, AI matching sends it to the request that
+          needs it most, and the next watch counts it against the appeals.
+        </Alert>
+      )}
 
       <div>
         <TextAreaField

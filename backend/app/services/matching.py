@@ -80,15 +80,14 @@ def match_context(request: ReliefRequest) -> dict:
     }
 
 
-def run_matching(db: Session, admin: User) -> dict:
-    """Re-analyse priorities and generate fresh recommendations for every open request.
+def open_requests(db: Session) -> list[ReliefRequest]:
+    """Every request that can still receive items, with its items and organization loaded."""
+    return _requests(db, OPEN_REQUEST_STATUSES)
 
-    All reads, the forecast and the engine call happen before the first write, so no database
-    write lock is held during a network call (the forecast with WEATHER=live, the engine with
-    AI_ENGINE=lambda).
-    """
-    outlook = weather.get_outlook()
-    blocked = frozenset(
+
+def rejected_pairs(db: Session) -> frozenset[tuple[int, int]]:
+    """(request item, donation item) pairings an admin rejected: never recommended again."""
+    return frozenset(
         (request_item_id, donation_item_id)
         for request_item_id, donation_item_id in db.execute(
             select(AIRecommendation.request_item_id, AIRecommendation.donation_item_id).where(
@@ -96,30 +95,36 @@ def run_matching(db: Session, admin: User) -> dict:
             )
         )
     )
-    items = matchable_items(db)
-    stock = eligible_stock(items)
-    requests = _requests(db, OPEN_REQUEST_STATUSES)
-    for request in requests:
-        refresh_priority(request, stock, outlook.forecast_for(request.city))
 
-    needs = [
-        Need(
-            request_item_id=item.id,
-            request_id=request.id,
-            category=item.category,
-            remaining=item.quantity_remaining,
-            priority_score=request.ai_priority_score,
-            priority_level=request.ai_priority_level,
-            latitude=request.latitude,
-            longitude=request.longitude,
-            organization=request.organization.name,
-            submitted_at=as_utc(request.created_at),
+
+def needs_of(requests: list[ReliefRequest], priorities: dict[int, tuple[float, str]] | None = None) -> list[Need]:
+    """The matcher's needs: every requested item still waiting for stock. Priorities are the
+    stored AI analysis unless `priorities` gives them (request id -> score, level)."""
+    needs = []
+    for request in requests:
+        score, level = (priorities or {}).get(request.id, (request.ai_priority_score, request.ai_priority_level))
+        needs.extend(
+            Need(
+                request_item_id=item.id,
+                request_id=request.id,
+                category=item.category,
+                remaining=item.quantity_remaining,
+                priority_score=score,
+                priority_level=level,
+                latitude=request.latitude,
+                longitude=request.longitude,
+                organization=request.organization.name,
+                submitted_at=as_utc(request.created_at),
+            )
+            for item in request.items
+            if item.quantity_remaining > 0
         )
-        for request in requests
-        for item in request.items
-        if item.quantity_remaining > 0
-    ]
-    lots = [
+    return needs
+
+
+def lots_of(items: list[DonationItem]) -> list[Lot]:
+    """The matcher's stock: the unallocated part of each approved donation item."""
+    return [
         Lot(
             donation_item_id=item.id,
             donation_id=item.donation_id,
@@ -132,6 +137,25 @@ def run_matching(db: Session, admin: User) -> dict:
         )
         for item in items
     ]
+
+
+def run_matching(db: Session, admin: User) -> dict:
+    """Re-analyse priorities and generate fresh recommendations for every open request.
+
+    All reads, the forecast and the engine call happen before the first write, so no database
+    write lock is held during a network call (the forecast with WEATHER=live, the engine with
+    AI_ENGINE=lambda).
+    """
+    outlook = weather.get_outlook()
+    blocked = rejected_pairs(db)
+    items = matchable_items(db)
+    stock = eligible_stock(items)
+    requests = open_requests(db)
+    for request in requests:
+        refresh_priority(request, stock, outlook.forecast_for(request.city))
+
+    needs = needs_of(requests)
+    lots = lots_of(items)
     results, engine = ai_engine.recommend_matches(needs, lots, blocked)
     contexts = {request.id: match_context(request) for request in requests}
 

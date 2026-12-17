@@ -2,9 +2,25 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >-
   WinterCare AI: the rule-based decision-support engine (donation classification, request
-  priority, donation-to-request matching) as an AWS Lambda function behind an HTTP API.
-  Built and run locally with the AWS SAM CLI (sam build, sam local invoke, sam local start-api).
-  This project does not deploy it to AWS.
+  priority, donation-to-request matching, request parsing, cold-wave appeals) as an AWS Lambda
+  function behind an HTTP API, and the nightly cold-wave watch as a second function on an
+  EventBridge Scheduler schedule. Built and run locally with the AWS SAM CLI (sam build,
+  sam local invoke, sam local start-api). This project does not deploy it to AWS.
+
+Parameters:
+  WinterCareApiUrl:
+    Type: String
+    Default: http://host.docker.internal:8000
+    Description: >-
+      The WinterCare backend, as the nightly watch reaches it. The default is the host machine
+      as seen from sam local's Docker container.
+  WatchToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: >-
+      The backend's WATCH_TOKEN (32+ characters), passed with --parameter-overrides. A real
+      deployment would read it from AWS Secrets Manager instead.
 
 Globals:
   Function:
@@ -18,7 +34,7 @@ Resources:
   AiEngineFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Description: WinterCare AI engine (rules-v3). It only recommends; a human approves every allocation.
+      Description: WinterCare AI engine (rules-v4). It only recommends; a human approves every allocation.
       # Staged by aws/stage_engine.py: the engine's own modules from backend/app, standard library only.
       CodeUri: .build/engine/
       Handler: app.ai.lambda_handler.handler
@@ -48,3 +64,34 @@ Resources:
           Properties:
             Path: /parse-request
             Method: POST
+        Watch:
+          Type: HttpApi
+          Properties:
+            Path: /watch
+            Method: POST
+
+  ColdWaveWatchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: >-
+        Nightly cold-wave watch (rules-v4). Finds the cities at risk and what they will still be
+        short of, and raises appeals to donors in English and Hindi. It never allocates anything.
+      # The same staged engine package; the handler is aws/watch_handler.py.
+      CodeUri: .build/engine/
+      Handler: watch_handler.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          WINTERCARE_API_URL: !Ref WinterCareApiUrl
+          WATCH_TOKEN: !Ref WatchToken
+      Events:
+        NightlyWatch:
+          Type: ScheduleV2
+          Properties:
+            Description: Every evening at 18:00 IST, before the night's cold sets in.
+            ScheduleExpression: cron(0 18 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            Input: '{"source": "wintercare.nightly-watch"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 3600

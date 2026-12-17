@@ -1,0 +1,16 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /watch",
+  "rawPath": "/watch",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/watch"
+    }
+  },
+  "isBase64Encoded": false,
+  "body": "{\"today\": \"2026-12-19\", \"forecasts\": {\"Srinagar\": {\"source\": \"demo\", \"nights\": [{\"date\": \"2026-12-19\", \"low_c\": -1.0}, {\"date\": \"2026-12-20\", \"low_c\": -3.2}, {\"date\": \"2026-12-21\", \"low_c\": -5.4}, {\"date\": \"2026-12-22\", \"low_c\": -7.0}, {\"date\": \"2026-12-23\", \"low_c\": -6.8}, {\"date\": \"2026-12-24\", \"low_c\": -4.0}, {\"date\": \"2026-12-25\", \"low_c\": -2.5}]}, \"Shimla\": {\"source\": \"demo\", \"nights\": [{\"date\": \"2026-12-19\", \"low_c\": 3.1}, {\"date\": \"2026-12-20\", \"low_c\": 1.0}, {\"date\": \"2026-12-21\", \"low_c\": -2.0}, {\"date\": \"2026-12-22\", \"low_c\": -3.6}, {\"date\": \"2026-12-23\", \"low_c\": -4.8}, {\"date\": \"2026-12-24\", \"low_c\": -1.5}, {\"date\": \"2026-12-25\", \"low_c\": 0.8}]}, \"Gangtok\": {\"source\": \"demo\", \"nights\": [{\"date\": \"2026-12-19\", \"low_c\": 5.2}, {\"date\": \"2026-12-20\", \"low_c\": 4.8}, {\"date\": \"2026-12-21\", \"low_c\": 5.0}, {\"date\": \"2026-12-22\", \"low_c\": 4.6}, {\"date\": \"2026-12-23\", \"low_c\": 4.1}, {\"date\": \"2026-12-24\", \"low_c\": 4.4}, {\"date\": \"2026-12-25\", \"low_c\": 5.1}]}}, \"needs\": [{\"request_item_id\": 1, \"request_id\": 1, \"category\": \"sleeping_bag\", \"remaining\": 30, \"priority_score\": 74, \"priority_level\": \"high\", \"latitude\": 34.0837, \"longitude\": 74.7973, \"organization\": \"Dal Lake Winter Aid\", \"submitted_at\": \"2026-12-17T04:00:00Z\"}, {\"request_item_id\": 2, \"request_id\": 2, \"category\": \"blanket\", \"remaining\": 20, \"priority_score\": 71, \"priority_level\": \"high\", \"latitude\": 31.1048, \"longitude\": 77.1734, \"organization\": \"Snowline Relief Collective\", \"submitted_at\": \"2026-12-17T04:00:00Z\"}], \"lots\": [{\"donation_item_id\": 1, \"donation_id\": 1, \"category\": \"blanket\", \"condition\": \"good\", \"available\": 15, \"latitude\": 31.1408, \"longitude\": 77.1734, \"city\": \"Shimla\"}, {\"donation_item_id\": 2, \"donation_id\": 2, \"category\": \"blanket\", \"condition\": \"like_new\", \"available\": 10, \"latitude\": 31.1048, \"longitude\": 77.2677, \"city\": \"Shimla\"}], \"blocked_pairs\": [], \"requests\": [{\"request_id\": 1, \"city\": \"Srinagar\", \"people_affected\": 45}, {\"request_id\": 2, \"city\": \"Shimla\", \"people_affected\": 30}]}"
+}

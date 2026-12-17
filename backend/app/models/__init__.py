@@ -5,9 +5,11 @@ from app.models.matching import AIRecommendation, DistributionRecord, InventoryM
 from app.models.organization import Organization
 from app.models.relief_request import ReliefRequest, RequestItem
 from app.models.user import User
+from app.models.watch import ColdWaveWatch
 
 __all__ = [
     "AIRecommendation",
+    "ColdWaveWatch",
     "DistributionRecord",
     "Donation",
     "DonationItem",

@@ -9,6 +9,11 @@ Serves the same rule-based engine the FastAPI backend uses, behind an HTTP API:
     POST /match     open needs + available stock -> ranked, explained recommendations
     POST /parse-request  a relief request said or typed in Hindi, Hinglish or English
                     -> a draft of the request form (items, people, urgency, city, place)
+    POST /watch     every city's forecast + open needs + available stock -> tonight's
+                    cold-wave appeals: what each city at risk will still be short of
+
+The nightly cold-wave watch (aws/watch_handler.py) is a second, scheduled function that runs
+the /watch logic of this module.
 
 The engine is pure functions and this module uses only the standard library, so the Lambda
 package is just the engine's source (see aws/stage_engine.py). It is built and run locally
@@ -26,6 +31,7 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime
 
 from app.ai import ENGINE_VERSION
+from app.ai.appeals import RequestInfo, plan_appeals
 from app.ai.classifier import classify_donation
 from app.ai.coldwave import SOURCES, Forecast, Night
 from app.ai.matching import Lot, Need, recommend
@@ -40,6 +46,7 @@ MAX_DESCRIPTION = 1000
 MAX_LINES = 50  # item lines in one classify or priority call
 MAX_RECORDS = 1000  # needs or lots in one match call
 MAX_NIGHTS = 16  # forecast nights in one priority call (Open-Meteo forecasts up to 16 days)
+MAX_CITIES = 50  # city forecasts in one watch call
 
 
 class BadRequest(ValueError):
@@ -116,17 +123,17 @@ def _object(value, name: str) -> dict:
     return value
 
 
-def _forecast(value) -> Forecast | None:
+def _forecast(value, name: str = "forecast") -> Forecast | None:
     """{"source": "live" | "demo", "nights": [{"date": "2026-12-19", "low_c": 1.8}, ...]} or absent."""
     if value is None:
         return None
-    data = _object(value, "forecast")
-    source = _field(data, "source", "forecast")
+    data = _object(value, name)
+    source = _field(data, "source", name)
     if source not in SOURCES:
-        raise BadRequest(f"forecast.source must be one of: {', '.join(SOURCES)}.")
+        raise BadRequest(f"{name}.source must be one of: {', '.join(SOURCES)}.")
     nights = []
-    for i, raw in enumerate(_list(_field(data, "nights", "forecast"), "forecast.nights", MAX_NIGHTS)):
-        night, at = _object(raw, f"forecast.nights[{i}]"), f"forecast.nights[{i}]"
+    for i, raw in enumerate(_list(_field(data, "nights", name), f"{name}.nights", MAX_NIGHTS)):
+        night, at = _object(raw, f"{name}.nights[{i}]"), f"{name}.nights[{i}]"
         nights.append(
             Night(
                 date=_date(_field(night, "date", at), f"{at}.date"),
@@ -134,8 +141,64 @@ def _forecast(value) -> Forecast | None:
             )
         )
     if len({night.date for night in nights}) != len(nights):
-        raise BadRequest("forecast.nights lists the same date twice.")
+        raise BadRequest(f"{name}.nights lists the same date twice.")
     return Forecast(source=source, nights=tuple(nights))
+
+
+def _needs(body: dict) -> list[Need]:
+    needs = []
+    for i, raw in enumerate(_list(_field(body, "needs"), "needs", MAX_RECORDS)):
+        n, at = _object(raw, f"needs[{i}]"), f"needs[{i}]"
+        needs.append(
+            Need(
+                request_item_id=_int(_field(n, "request_item_id", at), f"{at}.request_item_id", minimum=1, maximum=2**31),
+                request_id=_int(_field(n, "request_id", at), f"{at}.request_id", minimum=1, maximum=2**31),
+                category=_enum(ItemCategory, _field(n, "category", at), f"{at}.category"),
+                remaining=_int(_field(n, "remaining", at), f"{at}.remaining", minimum=1),
+                priority_score=_number(_field(n, "priority_score", at), f"{at}.priority_score", minimum=0, maximum=100),
+                priority_level=_enum(Urgency, _field(n, "priority_level", at), f"{at}.priority_level").value,
+                latitude=_number(_field(n, "latitude", at), f"{at}.latitude", minimum=-90, maximum=90),
+                longitude=_number(_field(n, "longitude", at), f"{at}.longitude", minimum=-180, maximum=180),
+                organization=_text(_field(n, "organization", at), f"{at}.organization", max_length=200),
+                submitted_at=_timestamp(_field(n, "submitted_at", at), f"{at}.submitted_at"),
+            )
+        )
+    _unique("needs", [n.request_item_id for n in needs])
+    return needs
+
+
+def _lots(body: dict) -> list[Lot]:
+    lots = []
+    for i, raw in enumerate(_list(_field(body, "lots"), "lots", MAX_RECORDS)):
+        lot, at = _object(raw, f"lots[{i}]"), f"lots[{i}]"
+        lots.append(
+            Lot(
+                donation_item_id=_int(_field(lot, "donation_item_id", at), f"{at}.donation_item_id", minimum=1, maximum=2**31),
+                donation_id=_int(_field(lot, "donation_id", at), f"{at}.donation_id", minimum=1, maximum=2**31),
+                category=_enum(ItemCategory, _field(lot, "category", at), f"{at}.category"),
+                condition=_enum(ItemCondition, _field(lot, "condition", at), f"{at}.condition"),
+                available=_int(_field(lot, "available", at), f"{at}.available"),
+                latitude=_number(_field(lot, "latitude", at), f"{at}.latitude", minimum=-90, maximum=90),
+                longitude=_number(_field(lot, "longitude", at), f"{at}.longitude", minimum=-180, maximum=180),
+                city=_text(_field(lot, "city", at), f"{at}.city", max_length=100),
+            )
+        )
+    _unique("lots", [lot.donation_item_id for lot in lots])
+    return lots
+
+
+def _blocked(body: dict) -> frozenset[tuple[int, int]]:
+    blocked = set()
+    for i, pair in enumerate(_list(body.get("blocked_pairs", []), "blocked_pairs", MAX_RECORDS)):
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise BadRequest(f"blocked_pairs[{i}] must be [request_item_id, donation_item_id].")
+        blocked.add((_int(pair[0], f"blocked_pairs[{i}][0]", maximum=2**31), _int(pair[1], f"blocked_pairs[{i}][1]", maximum=2**31)))
+    return frozenset(blocked)
+
+
+def _unique(name: str, ids: list[int]) -> None:
+    if len(ids) != len(set(ids)):
+        raise BadRequest(f"{name} contains a duplicate id.")
 
 
 # --- Routes ---------------------------------------------------------------------------
@@ -220,49 +283,8 @@ def match(body: dict) -> dict:
                "latitude", "longitude", "city"}],
      "blocked_pairs": [[request_item_id, donation_item_id], ...]?}
     """
-    needs = []
-    for i, raw in enumerate(_list(_field(body, "needs"), "needs", MAX_RECORDS)):
-        n, at = _object(raw, f"needs[{i}]"), f"needs[{i}]"
-        needs.append(
-            Need(
-                request_item_id=_int(_field(n, "request_item_id", at), f"{at}.request_item_id", minimum=1, maximum=2**31),
-                request_id=_int(_field(n, "request_id", at), f"{at}.request_id", minimum=1, maximum=2**31),
-                category=_enum(ItemCategory, _field(n, "category", at), f"{at}.category"),
-                remaining=_int(_field(n, "remaining", at), f"{at}.remaining", minimum=1),
-                priority_score=_number(_field(n, "priority_score", at), f"{at}.priority_score", minimum=0, maximum=100),
-                priority_level=_enum(Urgency, _field(n, "priority_level", at), f"{at}.priority_level").value,
-                latitude=_number(_field(n, "latitude", at), f"{at}.latitude", minimum=-90, maximum=90),
-                longitude=_number(_field(n, "longitude", at), f"{at}.longitude", minimum=-180, maximum=180),
-                organization=_text(_field(n, "organization", at), f"{at}.organization", max_length=200),
-                submitted_at=_timestamp(_field(n, "submitted_at", at), f"{at}.submitted_at"),
-            )
-        )
-    lots = []
-    for i, raw in enumerate(_list(_field(body, "lots"), "lots", MAX_RECORDS)):
-        lot, at = _object(raw, f"lots[{i}]"), f"lots[{i}]"
-        lots.append(
-            Lot(
-                donation_item_id=_int(_field(lot, "donation_item_id", at), f"{at}.donation_item_id", minimum=1, maximum=2**31),
-                donation_id=_int(_field(lot, "donation_id", at), f"{at}.donation_id", minimum=1, maximum=2**31),
-                category=_enum(ItemCategory, _field(lot, "category", at), f"{at}.category"),
-                condition=_enum(ItemCondition, _field(lot, "condition", at), f"{at}.condition"),
-                available=_int(_field(lot, "available", at), f"{at}.available"),
-                latitude=_number(_field(lot, "latitude", at), f"{at}.latitude", minimum=-90, maximum=90),
-                longitude=_number(_field(lot, "longitude", at), f"{at}.longitude", minimum=-180, maximum=180),
-                city=_text(_field(lot, "city", at), f"{at}.city", max_length=100),
-            )
-        )
-    for name, ids in (("needs", [n.request_item_id for n in needs]), ("lots", [lot.donation_item_id for lot in lots])):
-        if len(ids) != len(set(ids)):
-            raise BadRequest(f"{name} contains a duplicate id.")
-
-    blocked = set()
-    for i, pair in enumerate(_list(body.get("blocked_pairs", []), "blocked_pairs", MAX_RECORDS)):
-        if not isinstance(pair, list) or len(pair) != 2:
-            raise BadRequest(f"blocked_pairs[{i}] must be [request_item_id, donation_item_id].")
-        blocked.add((_int(pair[0], f"blocked_pairs[{i}][0]", maximum=2**31), _int(pair[1], f"blocked_pairs[{i}][1]", maximum=2**31)))
-
-    results = recommend(needs, lots, frozenset(blocked))
+    needs, lots, blocked = _needs(body), _lots(body), _blocked(body)
+    results = recommend(needs, lots, blocked)
     return {
         "engine": ENGINE_VERSION,
         "human_review": "required",
@@ -288,12 +310,49 @@ def parse(body: dict) -> dict:
     return parse_request(_text(_field(body, "text"), "text", min_length=3))
 
 
+def watch(body: dict) -> dict:
+    """Tonight's cold-wave appeals.
+
+    {"today": "2026-12-19",
+     "forecasts": {city: {"source": "live" | "demo", "nights": [{"date", "low_c"}]}},
+     "needs": [...], "lots": [...], "blocked_pairs": [...]?   (as for /match)
+     "requests": [{"request_id", "city", "people_affected"?}]}
+    """
+    today = _date(_field(body, "today"), "today")
+    raw_forecasts = _object(_field(body, "forecasts"), "forecasts")
+    if len(raw_forecasts) > MAX_CITIES:
+        raise BadRequest(f"forecasts may hold at most {MAX_CITIES} cities.")
+    forecasts = {}
+    for city, raw in raw_forecasts.items():
+        name = f"forecasts.{_text(city, 'a forecasts key', max_length=100)}"
+        forecasts[city] = _forecast(_object(raw, name), name)
+
+    requests = []
+    for i, raw in enumerate(_list(_field(body, "requests"), "requests", MAX_RECORDS)):
+        r, at = _object(raw, f"requests[{i}]"), f"requests[{i}]"
+        people = r.get("people_affected")
+        requests.append(
+            RequestInfo(
+                request_id=_int(_field(r, "request_id", at), f"{at}.request_id", minimum=1, maximum=2**31),
+                city=_text(_field(r, "city", at), f"{at}.city", max_length=100),
+                people_affected=None if people is None else _int(people, f"{at}.people_affected", minimum=1),
+            )
+        )
+    _unique("requests", [r.request_id for r in requests])
+    needs = _needs(body)
+    known = {r.request_id for r in requests}
+    if any(n.request_id not in known for n in needs):
+        raise BadRequest("every need's request_id must be listed in requests.")
+    return plan_appeals(forecasts, needs, _lots(body), requests, today, _blocked(body))
+
+
 ROUTES = {
     ("GET", "health"): health,
     ("POST", "classify"): classify,
     ("POST", "priority"): priority,
     ("POST", "match"): match,
     ("POST", "parse-request"): parse,
+    ("POST", "watch"): watch,
 }
 
 

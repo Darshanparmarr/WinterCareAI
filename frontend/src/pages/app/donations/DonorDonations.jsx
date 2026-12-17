@@ -1,5 +1,6 @@
 import { Check, ChevronDown, HandHeart, MapPin, Plus, Route } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import ConfirmDialog from '../../../components/app/ConfirmDialog'
 import ItemChips from '../../../components/app/ItemChips'
 import DonationJourney from '../../../components/journey/DonationJourney'
@@ -146,9 +147,23 @@ function DonationCard({ donation, onCancel }) {
 
 export default function DonorDonations() {
   const { data: donations, error, loading, reload } = useApiResource(() => listDonations(), 'donor-donations')
-  const [formOpen, setFormOpen] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  // "Donate for Srinagar" on a warmth appeal opens the form with what that city is missing.
+  const [appeal, setAppeal] = useState(() => location.state?.appeal ?? null)
+  const [formOpen, setFormOpen] = useState(() => Boolean(location.state?.appeal))
   const [cancelTarget, setCancelTarget] = useState(null)
   const [flash, setFlash] = useState('')
+
+  // Forget the appeal in the browser history, so Back or a reload does not open the form again.
+  useEffect(() => {
+    if (location.state?.appeal) navigate(location.pathname, { replace: true, state: null })
+  }, [location, navigate])
+
+  function closeForm() {
+    setFormOpen(false)
+    setAppeal(null)
+  }
 
   const list = donations ?? []
   const active = list.filter((d) => !CLOSED.includes(d.status))
@@ -211,16 +226,19 @@ export default function DonorDonations() {
 
       <Modal
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={closeForm}
         size="lg"
-        title="New donation"
+        title={appeal ? `Donate for ${appeal.city}` : 'New donation'}
         description="An administrator reviews every donation before it is matched to a request."
       >
         <DonationForm
-          onCancel={() => setFormOpen(false)}
+          key={appeal?.city ?? 'new'}
+          appeal={appeal}
+          onCancel={closeForm}
           onCreated={(donation) => {
-            setFormOpen(false)
-            setFlash(`Donation #${donation.id} submitted. We'll let you know once it has been reviewed.`)
+            const thanks = appeal ? ` Thank you for answering the ${appeal.city} appeal.` : ''
+            closeForm()
+            setFlash(`Donation #${donation.id} submitted.${thanks} We'll let you know once it has been reviewed.`)
             reload()
           }}
         />

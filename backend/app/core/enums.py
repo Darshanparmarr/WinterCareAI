@@ -121,3 +121,11 @@ class MovementType(StrEnum):
     RELEASED = "RELEASED"  # reservation cancelled, stock available again
     DISTRIBUTED = "DISTRIBUTED"  # delivered to the organization
     WITHDRAWN = "WITHDRAWN"  # donor cancelled an approved donation
+
+
+class WatchTrigger(StrEnum):
+    """What started a run of the cold-wave watch."""
+
+    SCHEDULE = "schedule"  # the nightly AWS Lambda function (EventBridge schedule)
+    ADMIN = "admin"  # an administrator pressed "Run the watch now"
+    SEED = "seed"  # the demo seed

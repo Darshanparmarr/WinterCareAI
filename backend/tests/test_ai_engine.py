@@ -22,12 +22,13 @@ from app.services import ai_engine
 
 
 class FakeSamApi(ThreadingHTTPServer):
-    """sam local start-api stand-in. `tamper` can rewrite a successful /match body."""
+    """sam local start-api stand-in. `tamper` can rewrite a successful body from `tamper_path`."""
 
     def __init__(self):
         super().__init__(("127.0.0.1", 0), _Handler)
         self.mode = "ok"  # ok | http500 | garbage
         self.tamper = None
+        self.tamper_path = "/match"
         self.calls: list[str] = []
 
     @property
@@ -49,7 +50,7 @@ class _Handler(BaseHTTPRequestHandler):
             event = {"rawPath": self.path, "requestContext": {"http": {"method": method}}, "body": body}
             response = lambda_handler(event, None)
             status, data = response["statusCode"], json.loads(response["body"])
-            if server.tamper and self.path == "/match":
+            if server.tamper and self.path == server.tamper_path:
                 server.tamper(data)
             payload = json.dumps(data).encode()
         self.send_response(status)
@@ -248,3 +249,30 @@ def test_engine_status_is_admin_only(client, make_user, auth):
     for role in (UserRole.DONOR, UserRole.VOLUNTEER, UserRole.ORGANIZATION):
         assert client.get("/api/ai/engine", headers=auth(make_user(role))).status_code == 403
     assert client.get("/api/ai/engine").status_code == 401
+
+
+# --- Cold-wave watch --------------------------------------------------------------------
+
+
+def test_the_watch_runs_on_the_lambda_with_the_same_result(client, admin, sam_api, use_engine, use_weather):
+    use_weather("demo")
+    local = client.post("/api/appeals/run", headers=admin).json()
+    assert local["run"]["runtime"] == "local" and local["appeals"]
+
+    use_engine("lambda", sam_api.url)
+    remote = client.post("/api/appeals/run", headers=admin).json()
+    assert "POST /watch" in sam_api.calls
+    assert (remote["run"]["runtime"], remote["run"]["note"]) == ("aws-lambda", None)
+    for key in ("summary", "appeals", "covered", "no_requests"):
+        assert remote[key] == local[key]
+
+
+def test_the_watch_falls_back_when_the_lambda_misbehaves(client, admin, sam_api, use_engine, use_weather):
+    use_weather("demo")
+    use_engine("lambda", sam_api.url)
+    sam_api.tamper_path = "/watch"
+    sam_api.tamper = lambda body: body["appeals"][0].update(city="Atlantis")
+    run = client.post("/api/appeals/run", headers=admin).json()
+    assert run["run"]["runtime"] == "local"
+    assert "lists an unknown city" in run["run"]["note"]
+    assert "Atlantis" not in {a["city"] for a in run["appeals"]}

@@ -1,6 +1,6 @@
 # WinterCare AI: 3-minute demo video script
 
-**Target length: 2:50** (YouTube limit for the hackathon: 3:00). The narration is about 360 words,
+**Target length: 2:52** (YouTube limit for the hackathon: 3:00). The narration is about 355 words,
 which leaves room for clicks and short pauses at a calm pace. Record scene by scene, then join
 the clips: a retake then costs one scene, not the whole video.
 
@@ -13,8 +13,10 @@ The one line the video must leave behind:
 
 1. **Settings** in `backend/.env`:
    - `WEATHER=demo`: the invented cold-wave scenario. Delhi is only served first with it.
-   - `AI_ENGINE=lambda`: for the AWS moment in scene 7. If you skip the Lambda, leave it as
-     `local` and use the alternative line in scene 7.
+   - `AI_ENGINE=lambda`: for the AWS moments in scenes 4 and 7. If you skip the Lambda, leave it
+     as `local` and use the alternatives in scenes 7 and 8.
+   - `WATCH_TOKEN=<a long random string>`: lets the nightly watch function report back in scene
+     7. Generate it like `SECRET_KEY`.
 2. **Lambda** (only with `AI_ENGINE=lambda`): start Docker Desktop, then in PowerShell from the
    repository root:
    ```powershell
@@ -37,24 +39,33 @@ The one line the video must leave behind:
    ```
 4. **Start the app.** Run the backend (`uvicorn ... --port 8000`) and the frontend
    (`npm run dev`), as in the README.
-5. **Log in ahead of time.** The app keeps one login per browser profile, so use separate
+5. **The watch terminal for scene 7.** Open a third PowerShell window in `aws/`, set the token
+   there so it never appears on screen, and run the watch once as a warm-up:
+   ```powershell
+   $env:SAM_CLI_TELEMETRY = '0'
+   $env:WATCH_TOKEN = '<the same value as in backend/.env>'
+   sam local invoke ColdWaveWatchFunction -e events/nightly_watch.json --parameter-overrides WatchToken=$env:WATCH_TOKEN
+   ```
+   It should end with `"status": "ok"` and three appeals. Clear the screen (`cls`) and leave the
+   command in the history (press the up arrow on camera).
+6. **Log in ahead of time.** The app keeps one login per browser profile, so use separate
    windows:
    - Edge: **admin** (`admin@wintercare.demo`).
    - Edge InPrivate window: **Raghav**, the Delhi shelter (`raghav@wintercare.demo`). Open
      **Relief requests → New request**, click **Speak** once, and allow the microphone.
    - Chrome, or a second Edge profile: **Harpreet**, the donor (`harpreet@wintercare.demo`).
    - The password for all of them is `WinterCare@2026`.
-6. **Screen.** 1920 × 1080, browser zoom 110 to 125 %. Hide the bookmarks bar and turn on Do not
+7. **Screen.** 1920 × 1080, browser zoom 110 to 125 %. Hide the bookmarks bar and turn on Do not
    disturb.
-7. **Recorder.** Clipchamp (built into Windows 11) or OBS Studio. Both are free.
-8. **Tab for scene 7.** Open the GitHub README at **How it works**, scrolled to the first
+8. **Recorder.** Clipchamp (built into Windows 11) or OBS Studio. Both are free.
+9. **Tab for scene 8.** Open the GitHub README at **How it works**, scrolled to the first
    diagram.
 
 ---
 
 ## The script
 
-### 1. Hook (0:00 to 0:14)
+### 1. Hook (0:00 to 0:13)
 
 **Show:** the landing page, scrolled to the public Warmth Map. Hold still.
 
@@ -63,28 +74,27 @@ The one line the video must leave behind:
 > while a night shelter a few hours away runs out on the coldest night. WinterCare AI sees the
 > cold wave coming, and moves warmth there first.
 
-### 2. Cold-Wave Radar (0:14 to 0:34)
+### 2. Cold-Wave Radar (0:13 to 0:29)
 
 **Show:** the admin dashboard. Scroll to the **Cold-Wave Radar** and rest the pointer on Delhi's
 red cells.
 
 **Say:**
-> This is the admin dashboard. The Cold-Wave Radar reads the next seven nights' forecast for
-> sixteen cities, using the India Meteorological Department's cold-wave criteria. Today's demo
-> forecast puts severe cold waves in Delhi, Manali and Leh, and that raises the priority of
-> requests from those cities.
+> This is the admin dashboard. The Cold-Wave Radar reads a week of forecasts for sixteen cities
+> with the India Meteorological Department's cold-wave criteria. Severe cold waves are coming to
+> Delhi, Manali and Leh, and that raises the priority of their requests.
 
-### 3. Warmth Map and the what-if (0:34 to 0:54)
+### 3. Warmth Map and the what-if (0:29 to 0:45)
 
 **Show:** scroll up to the **Warmth Map**. Drag **What if it gets colder?** to **−4 °C**. Point at
 Jaipur moving to the top of **Matching order under the what-if**. Click **Back to the forecast**.
 
 **Say:**
-> The Warmth Map shows every city, coloured by its cold-wave outlook and sized by what it still
-> needs. What if it gets four degrees colder? Jaipur's watch becomes a severe cold wave, and its
-> request moves to the top of the queue. It's for planning: nothing is saved.
+> The Warmth Map colours every city by its outlook and sizes it by what it still needs. Four
+> degrees colder? Jaipur's request jumps to the top of the queue. It's for planning: nothing is
+> saved.
 
-### 4. AI matching (0:54 to 1:32)
+### 4. AI matching (0:45 to 1:17)
 
 **Show:** **AI matching** → **Run AI matching**. Let the success message stay on screen for a
 moment: with the Lambda on, it ends "Computed by the AWS Lambda function (run locally with AWS
@@ -95,9 +105,8 @@ priority?**, then click **Approve**.
 **Say:**
 > Delhi and Jaipur both need jackets, and Chandigarh has forty-five. Jaipur has waited longer,
 > but Delhi faces a severe cold wave now. I run AI matching. Delhi's night shelter gets forty
-> jackets first, and every point of the score is explained: quantity, distance, condition and
-> urgency. Here's why Delhi is critical. The AI only recommends. I approve, and the database
-> makes sure no item is ever allocated twice.
+> jackets first, and every point of the score is explained. The AI only recommends. I approve,
+> and the database makes sure no item is ever allocated twice.
 
 **Between takes, off camera:**
 1. As admin, open **Distribution**, pick **Rohan Verma** for the Delhi allocation, and click
@@ -105,7 +114,7 @@ priority?**, then click **Approve**.
 2. Log in as **volunteer** (`volunteer@wintercare.demo`, one click on the login page).
 3. In **My tasks**, click **Accept task**, then **Mark picked up**, then **Mark delivered**.
 
-### 5. Bol ke bataiye (1:32 to 1:58)
+### 5. Bol ke bataiye (1:17 to 1:42)
 
 **Show:** Raghav's window. **Relief requests → New request**. Choose **हिन्दी**, click **Speak**,
 say the Hindi line, then click **Stop** and **Fill the form**. Point down the **Understood**
@@ -132,45 +141,50 @@ cards.
 **If the microphone mishears:** click the **Hindi** example instead, then **Fill the form**. It
 is the same sentence.
 
-### 6. Donor Warmth Journey (1:58 to 2:18)
+### 6. Donor Warmth Journey (1:42 to 1:58)
 
 **Show:** Harpreet's window. Open **My donations**, reload, and click **Follow its journey** on the
 45 jackets. Point at the **Why WinterCare AI sent it here** panel, then down the five ticked
 steps.
 
 **Say:**
-> Harpreet donated those jackets in Chandigarh, and a volunteer has since delivered them. Her
-> Warmth Journey shows every step, and why her jackets went to Delhi: the forecast there showed
-> a severe cold wave. Volunteers and contacts stay private.
+> Harpreet's Warmth Journey shows every step of her donation, and why her jackets went to Delhi:
+> the forecast there showed a severe cold wave.
 
 **If you skipped the volunteer steps:** the journey still shows the cold-wave reason, with
-"Volunteer assigned" marked **Next**. Change the first sentence to "Harpreet donated those
-jackets in Chandigarh."
+"Volunteer assigned" marked **Next**. The line works as it is.
 
-### 7. Under the hood (2:18 to 2:40)
+### 7. The nightly watch on AWS Lambda (1:58 to 2:34)
+
+**Show:**
+1. The watch terminal: press the up arrow and Enter. Let the final line appear, with
+   `"status": "ok"` and the three appeals: Leh, Srinagar and Jaipur.
+2. Harpreet's window: open the **Dashboard** and reload. **Tonight's warmth appeals** now says
+   "nightly schedule · AWS Lambda (SAM local)". Rest the pointer on Srinagar's Hindi line.
+3. Click **Donate for Srinagar**. The form opens with the sleeping bags already in it. Point at
+   "Answering the Srinagar appeal", then close the form without submitting.
+
+**Say:**
+> And WinterCare doesn't wait to be asked. Every evening at six, a second AWS Lambda function
+> on an EventBridge schedule runs AI matching against the forecast, and finds what the cold will
+> find missing. Here I run it with SAM local. Leh, Srinagar and Jaipur will be short, so donors
+> get appeals, in English and Hindi. One click, and the form is ready.
+
+**Without the Lambda:** as admin, press **Run the watch now** on the dashboard instead of step 1,
+and say "Every evening at six, an AWS Lambda function on an EventBridge schedule runs this
+watch. Here I run it from the dashboard." in place of the second and third sentences.
+
+### 8. Under the hood and close (2:34 to 2:52)
 
 **Show:**
 1. The GitHub README's architecture diagram, for about 5 seconds.
-2. The terminal running `sam local start-api`, with its invoke log lines.
-3. A short cut back to the AI matching page, with the **AWS Lambda via SAM local · connected**
-   pill and the "Computed by the AWS Lambda function" message.
+2. The landing page, scrolled to **Tonight's warmth appeals**, with the repository URL as a
+   caption: `github.com/Darshanparmarr/WinterCareAI`.
 
 **Say:**
-> Under the hood, the AI is rule-based and explainable, in plain Python. The same engine runs as
-> an AWS Lambda function, built with AWS SAM. Here the app calls it through SAM local, with
-> automatic fallback. Two hundred and eighty-eight tests, and zero rupees to run.
-
-**Without the Lambda:** show the diagram, then `aws/template.yaml`, and say "The same engine is
-also packaged as an AWS Lambda function with AWS SAM, and runs locally with SAM local" in place
-of the second and third sentences.
-
-### 8. Close (2:40 to 2:48)
-
-**Show:** the landing page Warmth Map, or the admin map with Delhi's new delivered line. Show the
-repository URL as a caption: `github.com/Darshanparmarr/WinterCareAI`.
-
-**Say:**
-> WinterCare AI. It sees the cold wave coming, and moves warmth there first.
+> Under the hood, the AI is rule-based and explainable, in plain Python, and the same engine runs
+> in the backend or as AWS Lambda functions built with AWS SAM. Over three hundred tests, and
+> zero rupees to run. WinterCare AI sees the cold wave coming, and moves warmth there first.
 
 ---
 
@@ -180,10 +194,12 @@ repository URL as a caption: `github.com/Darshanparmarr/WinterCareAI`.
 - **Description:**
   > WinterCare AI is a winter relief platform for North India. It reads the forecast with IMD's
   > cold-wave criteria, ranks relief requests, and recommends explained donation-to-request
-  > matches that an administrator approves. It also takes requests spoken in Hindi, Hinglish or
-  > English, and shows donors where their donation went. The AI engine also runs as an AWS
-  > Lambda function with AWS SAM (locally). Built for ₹0. The demo forecast in this video is
-  > invented and is labelled as such in the app.
+  > matches that an administrator approves. Every evening a scheduled watch raises appeals to
+  > donors, in English and Hindi, for whatever the cities in the cold's path will still be
+  > missing. It also takes requests spoken in Hindi, Hinglish or English, and shows donors where
+  > their donation went. The AI engine also runs as AWS Lambda functions with AWS SAM (locally),
+  > including the nightly watch on an EventBridge schedule. Built for ₹0. The demo forecast in
+  > this video is invented and is labelled as such in the app.
   >
   > Code: https://github.com/Darshanparmarr/WinterCareAI
 - **Visibility:** whatever the hackathon rules ask for, public or unlisted. Under audience,

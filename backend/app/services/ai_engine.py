@@ -1,6 +1,7 @@
 """Where the AI engine runs: in this process, or as the AWS Lambda function (run locally by SAM).
 
-With AI_ENGINE=lambda, matching, the donation-form classifier and the request parser call the Lambda's HTTP API
+With AI_ENGINE=lambda, matching, the donation-form classifier, the request parser and the
+admin's "Run the watch now" call the Lambda's HTTP API
 (`sam local start-api`, see aws/README.md). The Lambda runs the same engine code, so the
 results are the same; the point is the deployment model. If the Lambda cannot be used (not
 running, timeout, error, a different engine version, or a response that does not add up),
@@ -16,13 +17,20 @@ import logging
 import urllib.error
 import urllib.request
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
+
+from pydantic import ValidationError
 
 from app.ai import ENGINE_VERSION
+from app.ai.appeals import RequestInfo, plan_appeals
 from app.ai.classifier import classify_donation
+from app.ai.coldwave import Forecast
 from app.ai.matching import Lot, Need, NeedResult, Proposal, recommend
 from app.ai.request_parser import parse_request
 from app.core.config import get_settings
+from app.core.locations import get_city
+from app.schemas.watch import WatchReport
 
 logger = logging.getLogger(__name__)
 
@@ -211,3 +219,69 @@ def draft_request(text: str) -> tuple[dict, EngineRun]:
         return body, EngineRun(LAMBDA)
     except EngineUnavailable as error:
         return parse_request(text), _fallback("the request parser", error)
+
+
+# --- Cold-wave watch (early warning and appeals) --------------------------------------
+
+
+@dataclass(frozen=True)
+class WatchInput:
+    """Everything the watch reads: every city's forecast, open needs and available stock."""
+
+    today: date
+    forecasts: dict[str, Forecast]
+    needs: list[Need]
+    lots: list[Lot]
+    requests: list[RequestInfo]
+    blocked: frozenset[tuple[int, int]] = field(default_factory=frozenset)
+
+
+def watch_payload(data: WatchInput) -> dict:
+    """The body of the Lambda's POST /watch, also served to the scheduled function."""
+    return {
+        "today": data.today.isoformat(),
+        "forecasts": {
+            city: {
+                "source": forecast.source,
+                "nights": [{"date": night.date.isoformat(), "low_c": night.low_c} for night in forecast.nights],
+            }
+            for city, forecast in data.forecasts.items()
+        },
+        **_match_payload(data.needs, data.lots, data.blocked),
+        "requests": [
+            {"request_id": r.request_id, "city": r.city, "people_affected": r.people_affected} for r in data.requests
+        ],
+    }
+
+
+def check_watch_report(body) -> dict:
+    """The watch's report, checked before it is stored or shown; EngineUnavailable if it does not add up."""
+    try:
+        report = WatchReport.model_validate(body)
+    except ValidationError:
+        raise EngineUnavailable("the watch report does not have the expected shape") from None
+    if report.engine != ENGINE_VERSION:
+        raise EngineUnavailable(
+            f"the watch report comes from engine {report.engine!r}, the backend runs {ENGINE_VERSION!r} "
+            "(re-run aws/stage_engine.py and sam build)"
+        )
+    rows = [*report.appeals, *report.covered, *report.no_requests]
+    if any(get_city(row.city) is None for row in rows) or len({row.city for row in rows}) != len(rows):
+        raise EngineUnavailable("the watch report lists an unknown city, or a city twice")
+    if report.cities_at_risk != len(rows):
+        raise EngineUnavailable("the watch report's city count does not add up")
+    return report.model_dump(mode="json")
+
+
+def plan_watch(data: WatchInput) -> tuple[dict, EngineRun]:
+    """Tonight's appeals (nothing is stored here, and nothing is ever allocated)."""
+
+    def local() -> dict:
+        return check_watch_report(plan_appeals(data.forecasts, data.needs, data.lots, data.requests, data.today, data.blocked))
+
+    if not lambda_enabled():
+        return local(), EngineRun(LOCAL)
+    try:
+        return check_watch_report(_call("POST", "/watch", watch_payload(data))), EngineRun(LAMBDA)
+    except EngineUnavailable as error:
+        return local(), _fallback("the cold-wave watch", error)

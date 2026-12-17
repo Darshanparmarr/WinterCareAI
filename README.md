@@ -6,8 +6,9 @@ WinterCare AI is a winter relief platform for North India. It connects donors, r
 organizations, volunteers and administrators. It reads the night-time forecast with the India
 Meteorological Department's cold-wave criteria and ranks relief requests with that in mind. It
 then recommends which donated blankets, jackets and thermals should go where, and explains
-why. People make every decision: an administrator approves each allocation, and a volunteer
-carries it.
+why. Every evening a scheduled watch works out what each city in the cold's path will still be
+missing, and asks donors for it in English and Hindi. People make every decision: an
+administrator approves each allocation, and a volunteer carries it.
 
 Built solo for **Winter Hacks 2026** (17–20 December 2026). It costs **₹0** to run: there are
 no paid APIs and no cloud bill, and the AWS part runs locally with AWS SAM.
@@ -26,7 +27,7 @@ no paid APIs and no cloud bill, and the AWS part runs locally with AWS SAM.
 - [How it works](#how-it-works)
 - [The AI, explained](#the-ai-explained)
 - [Safety, transparency and privacy](#safety-transparency-and-privacy)
-- [AWS: the engine as a Lambda function](#aws-the-engine-as-a-lambda-function)
+- [AWS: two Lambda functions and a nightly schedule](#aws-two-lambda-functions-and-a-nightly-schedule)
 - [Built for ₹0](#built-for-0)
 - [Run it locally](#run-it-locally)
 - [Tests](#tests)
@@ -55,6 +56,7 @@ help, but the help is hard to direct:
 | **AI matching** | Recommends which donation should go to which request. Proposals are ranked and explained, and the matcher can never promise the same item twice. Items that break hygiene or safety rules are held back, with the reason shown. |
 | **Warmth Map** | An SVG map of every city, drawn in the browser: coloured by cold-wave outlook, sized by what is still needed, with lines for delivered, on-the-way and AI-proposed allocations. The public version on the landing page shows city totals only. |
 | **What-if cold snap** | Admins drag a slider to make every night up to 8 °C colder. WinterCare re-reads the cold-wave criteria and shows how the matching order would change. Nothing is saved. |
+| **Cold-wave watch and warmth appeals** | Every evening at 18:00 IST, a second AWS Lambda function on an EventBridge schedule runs AI matching in memory against the forecast. For each city facing a cold wave, it works out what current stock cannot cover and raises an appeal to donors in English and Hindi, on the landing page and the donor dashboard. A donor answers with one click and a prefilled form. The watch never allocates anything. |
 | **Bol ke bataiye** ("say it and tell us") | Organizations speak or type a request in Hindi, Hinglish or English. WinterCare drafts the form (items, quantities, people, urgency, city, kind of place) and quotes the words each field came from. |
 | **Donor Warmth Journey** | Donors follow each donation from pledge to delivery: where it went, who it reached, and why WinterCare AI sent it there, including the cold-wave forecast at the time. |
 | **The whole relief workflow** | Four roles with their own views. Admins verify organizations and approve donations and requests. Inventory is an append-only ledger. Volunteers accept, pick up and deliver. A request counts as fulfilled only when its items have actually been delivered. |
@@ -70,6 +72,11 @@ help, but the help is hard to direct:
 | --- | --- |
 | ![What-if: every night 4 °C colder; the matching order changes and Jaipur's request moves up two places](docs/screenshots/what-if-cold-snap.png) | ![The public Warmth Map on the landing page, with city totals only](docs/screenshots/landing-warmth-map.png) |
 | **What-if cold snap**: the matching order 4 °C colder, nothing saved | **Landing page**: the public map, with city totals only |
+
+| | |
+| --- | --- |
+| ![Tonight's warmth appeals on the landing page: Leh (severe cold wave, 25 pairs of gloves and 5 thermal wear sets missing), Srinagar (cold wave, 30 sleeping bags) and Jaipur (watch, 25 jackets), each in English and Hindi](docs/screenshots/warmth-appeals.png) | ![The admin's cold-wave watch report: three appeals, the cities stock can cover, the cities at risk with no request, the EventBridge schedule and a Run the watch now button](docs/screenshots/cold-wave-watch.png) |
+| **Warmth appeals**: what the cold will find missing, in English and Hindi | **Cold-wave watch** for admins: covered cities, cities with no request, the schedule |
 
 ## Try the story in ten minutes
 
@@ -93,6 +100,13 @@ on the login page.
 5. **Organization** Raghav (`raghav@wintercare.demo`, a Delhi night shelter) → **Relief
    requests** → **New request** → **Speak**, and say a request in Hindi. You can also click the
    **Hindi** example and **Fill the form**.
+6. **Warmth appeals.** The landing page and the donor dashboard show tonight's appeals: Leh,
+   Srinagar and Jaipur will be short when the cold arrives. As **donor** Priya
+   (`donor@wintercare.demo`), press **Donate for Srinagar**: the form opens with the sleeping
+   bags Srinagar is missing. Submit it, approve it as admin, then press **Run the watch now** on
+   the admin dashboard. Srinagar's appeal closes and the city moves to "Covered by current
+   stock". To run the watch as the scheduled Lambda instead, see
+   [aws/README.md](aws/README.md#the-nightly-cold-wave-watch).
 
 ## How it works
 
@@ -105,7 +119,7 @@ flowchart LR
   end
   subgraph backend["FastAPI backend"]
     api["REST API /api<br/>JWT login, role checks"]
-    services["Services<br/>workflow, inventory ledger, matching,<br/>fulfilment, warmth map, journey"]
+    services["Services<br/>workflow, inventory ledger, matching,<br/>fulfilment, warmth map, journey, watch"]
     weather["Weather service<br/>live · demo · off"]
     choice{"AI_ENGINE"}
   end
@@ -113,6 +127,8 @@ flowchart LR
   meteo["Open-Meteo<br/>free forecast API"]
   engine["AI engine, app/ai<br/>pure Python, standard library only"]
   lambda["The same engine as an AWS Lambda<br/>AWS SAM, run locally in Docker"]
+  schedule["EventBridge Scheduler<br/>every evening, 18:00 IST"]
+  watchfn["Cold-wave watch Lambda<br/>runs the engine's watch"]
 
   ui --> api
   map --> api
@@ -124,6 +140,8 @@ flowchart LR
   services --> choice
   choice -->|"local (default)"| engine
   choice -->|"lambda, falls back to local"| lambda
+  schedule --> watchfn
+  watchfn -->|"reads needs and stock, posts appeals<br/>WATCH_TOKEN"| api
 ```
 
 How a donation reaches the people who need it. Every diamond is a person deciding:
@@ -228,6 +246,28 @@ Spelling variants are normalised (nukta, chandrabindu, Devanagari digits, invisi
 but evidence is quoted exactly as written. The parser only drafts the form: the organization
 checks every field, and an administrator reviews the request as usual.
 
+### Cold-wave watch: warmth appeals
+
+The watch (`backend/app/ai/appeals.py`) answers one question each evening: when the cold
+arrives, what will still be missing, and where?
+
+1. It reads every city's forecast with the IMD criteria above. A city with a watch, a cold wave
+   or a severe cold wave is at risk.
+2. It runs the matcher in memory over every open need and all eligible stock, with priorities
+   worked out from the same forecast, exactly as **Run AI matching** would. Nothing is saved.
+3. Whatever the matcher cannot cover in a city at risk is that city's shortfall. Each city with
+   a shortfall gets an appeal: what is missing, for how many people, and when the cold
+   arrives, in English and Hindi.
+
+| Appeals are ranked by | then | then |
+| --- | --- | --- |
+| how severe the cold is: severe cold wave, cold wave, watch | how soon it starts | how much is missing |
+
+The admin's report also lists the cities at risk whose needs current stock can cover (approve
+the AI matches) and the cities at risk with no open request (worth a call to partners there).
+Donations are not earmarked: a donor who answers an appeal is told that AI matching sends
+their items to the request that needs them most, and the next watch counts them.
+
 ### Donation check
 
 Donors describe a donation in plain words. The classifier finds item mentions (including local
@@ -239,7 +279,8 @@ agreement score, not a statistical probability.
 ## Safety, transparency and privacy
 
 - **A person approves every allocation.** Every engine response that ranks or scores says
-  `"human_review": "required"`, and nothing is ever approved automatically.
+  `"human_review": "required"`, and nothing is ever approved automatically. The cold-wave watch
+  only asks donors for help; it never allocates anything.
 - **No item is allocated twice, even under concurrent use.** Stock is reserved with conditional
   database updates that succeed only if enough is still available. Database CHECK constraints
   are a second guard. A partial unique index allows only one active volunteer per allocation.
@@ -250,7 +291,9 @@ agreement score, not a statistical probability.
 - **Transparent ranking.** Every factor behind a priority or a match is shown with its points.
   The what-if slider lets an admin see how sensitive the order is to the forecast.
 - **Privacy by role.**
-  - The public map shows city totals only.
+  - The public map and the warmth appeals show city-level numbers only.
+  - The scheduled watch's input, which includes organization names and locations, is served
+    only to a caller with `WATCH_TOKEN`, and is switched off without it.
   - Organizations do not see donor names.
   - Donors do not see volunteer names or anyone's contact details.
   - Another user's records are reported as "not found".
@@ -259,18 +302,28 @@ agreement score, not a statistical probability.
   Edge send audio to Google or Microsoft for speech recognition, and that WinterCare receives
   only the text.
 
-## AWS: the engine as a Lambda function
+## AWS: two Lambda functions and a nightly schedule
 
-The AI engine is also packaged as an **AWS Lambda function behind an HTTP API, defined with AWS
-SAM**. It has five routes: `/health`, `/classify`, `/priority`, `/match` and `/parse-request`. It
-is built and run locally with the open-source **AWS SAM CLI** and AWS's Lambda runtime image in
-Docker.
+The AI engine is also packaged for AWS, defined with **AWS SAM** in
+[aws/template.yaml](aws/template.yaml). It is built and run locally with the open-source **AWS
+SAM CLI** and AWS's Lambda runtime image in Docker.
 
-- **Same code.** The Lambda package holds only the engine's 13 source files (about 98 KB). A
-  staging script proves it needs nothing beyond the standard library. Backend tests check that
-  the Lambda returns exactly what the in-process engine returns.
+- **The engine as a Lambda function behind an HTTP API**, with six routes: `/health`,
+  `/classify`, `/priority`, `/match`, `/parse-request` and `/watch`.
+- **The cold-wave watch as a scheduled Lambda function.** An **EventBridge Scheduler** schedule,
+  `cron(0 18 * * ? *)` in the `Asia/Kolkata` time zone, invokes `ColdWaveWatchFunction` every
+  evening. It reads the backend's open needs, stock and forecast, runs the watch in the
+  function, and posts the appeals back. Both calls carry a shared `WATCH_TOKEN`, and the
+  backend checks the report before storing it. Locally, `sam local invoke` runs the function
+  against the backend on your machine, and the dashboard then shows "nightly schedule · AWS
+  Lambda (SAM local)".
+- **Same code.** Both functions share one package: the engine's 14 source files and the watch's
+  handler (15 files, about 117 KB). A staging script proves it needs nothing beyond the standard
+  library. Backend tests check that the Lambda returns exactly what the in-process engine
+  returns, and run the scheduled function against the real API.
 - **Switchable.** Set `AI_ENGINE=lambda` in `backend/.env` and the app calls the Lambda (via
-  `sam local start-api`). The AI matching page shows where the engine ran.
+  `sam local start-api`) for matching, the request parser, the donation check and **Run the
+  watch now**. The AI matching page and the watch report show where the engine ran.
 - **Safe fallback.** The backend checks every Lambda answer: the same engine version, every
   need covered, and no proposal beyond a request's need or a donation's stock. If the Lambda is
   down, slow or wrong, the backend uses the built-in engine and says so.
@@ -287,7 +340,7 @@ Commands, routes and sample events are in [aws/README.md](aws/README.md).
 | Weather | ₹0 | [Open-Meteo](https://open-meteo.com/): free for non-commercial use, no key, one cached request for all cities. Or the bundled demo scenario, offline. |
 | Speech | ₹0 | the browser's built-in Web Speech API (Chrome, Edge). Typing works in any browser. |
 | Map | ₹0 | drawn in SVG from latitude and longitude, with no map tiles or geocoding API |
-| AWS | ₹0 | AWS SAM CLI and the Lambda runtime image run locally in Docker, with no AWS account |
+| AWS | ₹0 | AWS SAM CLI and the Lambda runtime image run locally in Docker, with no AWS account. The nightly schedule is defined in the template; locally the function is invoked by hand. |
 | Database | ₹0 | SQLite, a single file |
 | Fonts, icons | ₹0 | Fraunces (SIL Open Font License, self-hosted) and Lucide (ISC License) |
 
@@ -327,12 +380,13 @@ npm run dev
 | `WEATHER` | `demo`: the bundled cold-wave scenario, which works offline and is the same every time · `live`: Open-Meteo · `off`: typical January lows only |
 | `AI_ENGINE` | `local` (default) · `lambda`: the SAM local API at `AI_LAMBDA_URL`, falling back to local |
 | `SECRET_KEY` | required, at least 32 characters; signs login tokens |
+| `WATCH_TOKEN` | optional, at least 32 characters: lets the scheduled watch function read its input and report back. Without it, admins still run the watch from the dashboard. |
 
 ## Tests
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pytest      # 288 tests
+.\.venv\Scripts\python.exe -m pytest      # 337 tests
 cd ..\frontend
 npm run lint                              # oxlint, warnings fail the check
 npm run build
@@ -341,7 +395,8 @@ npm run build
 The backend tests cover the engine (cold-wave criteria, priority, matching, the Hindi and
 Hinglish parser), every API route and role, the workflow from donation to delivery, concurrent
 approvals, the Lambda handler and its parity with the in-process engine, the Lambda fallback,
-the weather modes, the Warmth Map, the donor journey and the demo seed. During development, each
+the weather modes, the Warmth Map, the donor journey, the cold-wave watch and its scheduled
+function, and the demo seed. During development, each
 feature was also exercised end to end in Microsoft Edge at desktop and phone widths, with
 browser scripts that are not part of this repository.
 
@@ -352,21 +407,21 @@ WinterCare/
 ├── frontend/                React app (JavaScript, JSX)
 │   └── src/
 │       ├── pages/           public pages and the role-based app under /app
-│       ├── components/      ui, weather (radar), warmth (map), voice, journey, ai
+│       ├── components/      ui, weather (radar), warmth (map), appeals, voice, journey, ai
 │       ├── hooks/           data loading, speech recognition
 │       └── services/        API calls
 ├── backend/                 FastAPI app
 │   ├── app/
 │   │   ├── ai/              the AI engine: pure Python, standard library only
 │   │   ├── api/             REST routes under /api
-│   │   ├── services/        workflow, inventory, matching, fulfilment, weather, warmth map, journey
+│   │   ├── services/        workflow, inventory, matching, fulfilment, weather, warmth map, journey, watch
 │   │   ├── models/          SQLAlchemy models
 │   │   ├── schemas/         Pydantic request and response models
 │   │   ├── core/            settings, security, enums, the city list
 │   │   ├── database/        engine, session, base model
 │   │   └── seed.py          demo data (seed_story.py adds the cold-wave story)
 │   └── tests/               pytest
-├── aws/                     AWS SAM template, engine staging script, sample events
+├── aws/                     AWS SAM template (two functions), the watch's handler, staging script, sample events
 └── docs/screenshots/
 ```
 
@@ -380,7 +435,9 @@ WinterCare/
 - **Invented demo data.** The people, organizations and the demo forecast are made up. With
   `WEATHER=live`, forecasts are real.
 - **Runs locally.** It has not been deployed. SQLite suits one machine; the database layer is
-  SQLAlchemy, and the partial unique index is also declared for PostgreSQL.
+  SQLAlchemy, and the partial unique index is also declared for PostgreSQL. The nightly schedule
+  only fires once deployed; locally, run the watch from the admin dashboard or with
+  `sam local invoke`.
 
 ## Credits
 

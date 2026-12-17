@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     weather_timeout_seconds: float = Field(default=8, gt=0, le=30)
     weather_cache_minutes: int = Field(default=60, ge=1, le=24 * 60)
 
+    # The nightly cold-wave watch (app/services/watch.py). The scheduled AWS Lambda function
+    # (aws/watch_handler.py) reads its input from /api/internal/watch-input and posts the report
+    # back, sending this token. Unset: those two endpoints are switched off (404); admins can
+    # still run the watch from the dashboard.
+    watch_token: str | None = Field(default=None, min_length=32)
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",
@@ -51,6 +57,11 @@ class Settings(BaseSettings):
         if value.startswith("replace-me"):
             raise ValueError("SECRET_KEY is still the placeholder from .env.example - generate a real one.")
         return value
+
+    @field_validator("watch_token", mode="before")
+    @classmethod
+    def blank_watch_token_is_unset(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
 
     @property
     def sqlalchemy_database_url(self) -> str:

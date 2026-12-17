@@ -23,11 +23,11 @@ from app.core.security import hash_password
 from app.database.base import Base
 from app.database.session import SessionLocal, engine
 from app.models import Organization, User
-from app.core.enums import UserRole
+from app.core.enums import UserRole, WatchTrigger
 from app.schemas.donation import DonationCreate
 from app.schemas.relief_request import RequestCreate
 from app.seed_story import Story, add_history, add_open_needs, add_people
-from app.services import donations, relief_requests
+from app.services import donations, relief_requests, watch
 
 DEMO_PASSWORD = "WinterCare@2026"
 
@@ -155,6 +155,7 @@ def seed(db: Session, *, story: bool = False) -> dict[str, int]:
     )
     if story:
         add_open_needs(cold_wave_story)
+        watch.run_watch(db, WatchTrigger.SEED)  # tonight's appeals, as the nightly watch would raise them
 
     return {
         "users": db.scalar(select(func.count(User.id))),
