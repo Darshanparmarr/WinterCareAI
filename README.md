@@ -1,27 +1,395 @@
 # WinterCare AI
 
-**Smart Winter Relief, Donation & Resource Coordination Platform**
+**WinterCare sees the cold wave coming and moves warmth there first.**
 
-WinterCare AI connects donors, volunteers and relief organizations. It uses explainable,
-AI-assisted matching to route winter-essential donations (blankets, jackets, sweaters, heaters)
-to the community requests that need them most — with a human approving every allocation.
+WinterCare AI is a winter relief platform for North India. It connects donors, relief
+organizations, volunteers and administrators. It reads the night-time forecast with the India
+Meteorological Department's cold-wave criteria and ranks relief requests with that in mind. It
+then recommends which donated blankets, jackets and thermals should go where, and explains
+why. People make every decision: an administrator approves each allocation, and a volunteer
+carries it.
 
-> Built for **Winter Hacks 2026** (17–20 December 2026). Work in progress.
+Built solo for **Winter Hacks 2026** (17–20 December 2026). It costs **₹0** to run: there are
+no paid APIs and no cloud bill, and the AWS part runs locally with AWS SAM.
 
-## Tech stack
+<!-- TODO before submission: add the YouTube demo link here. -->
 
-| Layer    | Technology                                                        |
-| -------- | ----------------------------------------------------------------- |
-| Frontend | React, Vite, JavaScript (JSX), Tailwind CSS, React Router, Axios  |
-| Backend  | Python, FastAPI, Pydantic, SQLAlchemy, SQLite                     |
-| AI       | Rule-based classification, priority scoring and matching engine   |
-| AWS      | AWS SAM (open source) + Python AWS Lambda, run locally with SAM CLI |
+![The Warmth Map on the admin dashboard: cities coloured by cold-wave outlook and sized by need, with lines for delivered, on-the-way and AI-proposed allocations](docs/screenshots/admin-warmth-map.png)
 
-### AWS
+---
 
-The AI engine is also packaged as an **AWS Lambda function with an HTTP API, defined with AWS
-SAM** and built and run locally with the SAM CLI (`sam build`, `sam local invoke`,
-`sam local start-api`). It runs the same engine code as the backend. It is not deployed to
-AWS. See [aws/README.md](aws/README.md).
+## Contents
 
-Full setup instructions, architecture and AI methodology will be added as the project develops.
+- [The problem](#the-problem)
+- [What WinterCare does](#what-wintercare-does)
+- [Try the story in ten minutes](#try-the-story-in-ten-minutes)
+- [How it works](#how-it-works)
+- [The AI, explained](#the-ai-explained)
+- [Safety, transparency and privacy](#safety-transparency-and-privacy)
+- [AWS: the engine as a Lambda function](#aws-the-engine-as-a-lambda-function)
+- [Built for ₹0](#built-for-0)
+- [Run it locally](#run-it-locally)
+- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Limitations](#limitations)
+- [Credits](#credits)
+
+## The problem
+
+Every winter, cold waves sweep across North India's plains and hills. People who sleep in
+night shelters, in temporary housing or outdoors face the worst of it. Many people want to
+help, but the help is hard to direct:
+
+- Donated items sit in one city while a shelter a few hours away runs out on the coldest night.
+- Requests are ranked by who asked first or loudest, not by who is about to face a cold wave.
+- Relief organizations describe their needs the way they would on the phone, often in Hindi or
+  Hinglish, not in a tidy form.
+- Donors rarely find out where their blanket went, or whether it arrived.
+
+## What WinterCare does
+
+| Feature | What it does |
+| --- | --- |
+| **Cold-Wave Radar** | Reads the next 7 nights' forecast lows for 16 cities with IMD's cold-wave criteria (watch, cold wave, severe cold wave). A forecast cold wave raises the priority of requests from that city. |
+| **AI priority** | Scores every relief request from 0 to 100 using six explained factors: urgency, people affected, winter severity including the forecast, core warmth items, time waiting and stock on hand. |
+| **AI matching** | Recommends which donation should go to which request. Proposals are ranked and explained, and the matcher can never promise the same item twice. Items that break hygiene or safety rules are held back, with the reason shown. |
+| **Warmth Map** | An SVG map of every city, drawn in the browser: coloured by cold-wave outlook, sized by what is still needed, with lines for delivered, on-the-way and AI-proposed allocations. The public version on the landing page shows city totals only. |
+| **What-if cold snap** | Admins drag a slider to make every night up to 8 °C colder. WinterCare re-reads the cold-wave criteria and shows how the matching order would change. Nothing is saved. |
+| **Bol ke bataiye** ("say it and tell us") | Organizations speak or type a request in Hindi, Hinglish or English. WinterCare drafts the form (items, quantities, people, urgency, city, kind of place) and quotes the words each field came from. |
+| **Donor Warmth Journey** | Donors follow each donation from pledge to delivery: where it went, who it reached, and why WinterCare AI sent it there, including the cold-wave forecast at the time. |
+| **The whole relief workflow** | Four roles with their own views. Admins verify organizations and approve donations and requests. Inventory is an append-only ledger. Volunteers accept, pick up and deliver. A request counts as fulfilled only when its items have actually been delivered. |
+
+| | |
+| --- | --- |
+| ![Cold-Wave Radar: 7 nights for each city, cells coloured where IMD's cold-wave or severe criteria are met](docs/screenshots/cold-wave-radar.png) | ![AI matching: the Delhi shelter's request, marked Severe cold wave, with a recommendation of 40 jackets from Chandigarh, its score breakdown and plain-English explanation](docs/screenshots/ai-matching.png) |
+| **Cold-Wave Radar** on the dashboard (demo forecast) | **AI matching**: ranked, scored and explained, waiting for an admin |
+| ![Bol ke bataiye: a Hindi request turned into blankets 40, jackets 20, 60 people, critical urgency, Delhi, night shelter, each with the words it came from](docs/screenshots/bol-ke-bataiye.png) | ![Donor Warmth Journey: 40 thermal wear delivered to Chinar Warmth Circle in Srinagar, with the cold-wave forecast at the time of matching and every step from match to delivery](docs/screenshots/donor-journey.png) |
+| **Bol ke bataiye**: a Hindi request becomes a draft form | **Donor Warmth Journey**: where it went, and why |
+
+| | |
+| --- | --- |
+| ![What-if: every night 4 °C colder; the matching order changes and Jaipur's request moves up two places](docs/screenshots/what-if-cold-snap.png) | ![The public Warmth Map on the landing page, with city totals only](docs/screenshots/landing-warmth-map.png) |
+| **What-if cold snap**: the matching order 4 °C colder, nothing saved | **Landing page**: the public map, with city totals only |
+
+## Try the story in ten minutes
+
+Set up as in [Run it locally](#run-it-locally), with `WEATHER=demo` in `backend/.env`. The demo
+forecast is invented: it puts severe cold waves in Delhi, Manali and Leh about three nights
+from today. The app labels it "Demo scenario, not a real forecast" wherever it appears. Every
+account uses the password `WinterCare@2026`. The four main accounts are also one click away
+on the login page.
+
+1. **Admin** (`admin@wintercare.demo`): the dashboard shows the Warmth Map and the Cold-Wave
+   Radar. Drag **What if it gets colder?** and watch the matching order change.
+2. **AI matching** → **Run AI matching**. Delhi and Jaipur both need jackets, and Chandigarh has
+   45. Jaipur has waited longer, but Delhi faces the severe cold wave, so Delhi's night shelter
+   gets 40 and Jaipur gets 5. (With `WEATHER=off`, Jaipur goes first.) Open **Why this
+   priority?** to see each factor, then **Approve**.
+3. **Distribution**: assign the allocation to Rohan Verma. Log in as **volunteer**
+   (`volunteer@wintercare.demo`) and accept, pick up and deliver it.
+4. **Donor** Harpreet (`harpreet@wintercare.demo`) → **My donations** → **Follow its journey**.
+   It says the jackets went to Delhi because the forecast there showed a severe cold wave.
+   Imran (`imran@wintercare.demo`) has a delivery that is already finished.
+5. **Organization** Raghav (`raghav@wintercare.demo`, a Delhi night shelter) → **Relief
+   requests** → **New request** → **Speak**, and say a request in Hindi. You can also click the
+   **Hindi** example and **Fill the form**.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph browser["Browser: React 19, Vite, Tailwind"]
+    ui["Role-based app<br/>donor · organization · volunteer · admin"]
+    map["Warmth Map<br/>plain SVG, no map tiles"]
+    voice["Bol ke bataiye<br/>browser Web Speech API"]
+  end
+  subgraph backend["FastAPI backend"]
+    api["REST API /api<br/>JWT login, role checks"]
+    services["Services<br/>workflow, inventory ledger, matching,<br/>fulfilment, warmth map, journey"]
+    weather["Weather service<br/>live · demo · off"]
+    choice{"AI_ENGINE"}
+  end
+  db[("SQLite")]
+  meteo["Open-Meteo<br/>free forecast API"]
+  engine["AI engine, app/ai<br/>pure Python, standard library only"]
+  lambda["The same engine as an AWS Lambda<br/>AWS SAM, run locally in Docker"]
+
+  ui --> api
+  map --> api
+  voice -->|"text only"| api
+  api --> services
+  services --> db
+  services --> weather
+  weather -->|"WEATHER=live, one call, cached"| meteo
+  services --> choice
+  choice -->|"local (default)"| engine
+  choice -->|"lambda, falls back to local"| lambda
+```
+
+How a donation reaches the people who need it. Every diamond is a person deciding:
+
+```mermaid
+flowchart TD
+  donor["Donor describes a donation in plain words<br/>AI reads items, quantities and condition"] --> approveDonation{"Admin approves<br/>the donation"}
+  approveDonation --> stock[("Inventory<br/>append-only ledger")]
+  org["Organization asks for help<br/>typed or spoken: Hindi, Hinglish, English"] --> approveRequest{"Admin approves<br/>the request"}
+  approveRequest --> priority["AI priority, 0-100<br/>six factors, including the cold-wave forecast"]
+  stock --> matching["AI matching<br/>ranked, explained proposals"]
+  priority --> matching
+  matching --> approveMatch{"Admin approves<br/>each allocation"}
+  approveMatch --> reserve["Stock reserved by a conditional update<br/>never allocated twice"]
+  reserve --> volunteer["Volunteer accepts, picks up, delivers"]
+  volunteer --> fulfilled["Request fulfilled only<br/>when items are delivered"]
+  fulfilled --> journey["Donor follows the journey<br/>and sees why it went there"]
+```
+
+**Stack:** React 19, Vite 8, Tailwind CSS 4, React Router 7, Axios and Lucide icons (JavaScript,
+no TypeScript); FastAPI, Pydantic 2, SQLAlchemy 2 and SQLite; AWS SAM and AWS Lambda
+(Python 3.13).
+
+## The AI, explained
+
+WinterCare's AI is **rule-based and deterministic**. Every score is a sum of named factors that
+the app shows, and every recommendation comes with a sentence explaining it. No model is trained
+and nothing is sent to an AI service, so the same input always gives the same answer, and an
+administrator can check every number. The engine (`backend/app/ai/`) is pure Python with only
+the standard library. The backend and the AWS Lambda run exactly the same code.
+
+### Cold-Wave Radar: IMD's criteria
+
+The radar uses the criteria in IMD's
+[FAQ on Cold Wave](https://internal.imd.gov.in/section/nhac/dynamic/faq.pdf). WinterCare applies
+them to each city's 7-night forecast of night-time lows:
+
+| | Plains (below 1,000 m) | Hills (1,000 m and above) |
+| --- | --- | --- |
+| A night can count at all | low of 10 °C or less | low of 0 °C or less |
+| Cold-wave night | at least 4.5 °C below normal, **or** a low of 4 °C or less | at least 4.5 °C below normal |
+| Severe cold-wave night | at least 6.4 °C below normal, **or** a low of 2 °C or less | at least 6.4 °C below normal |
+
+- **Cold wave** or **severe cold wave**: the criteria hold on two nights in a row, as in IMD's
+  rule. A single qualifying night is a **watch**.
+- **"Normal"** is the city's typical January low, because IMD's daily normals are not available
+  offline. January is the coldest month, so in December this understates how far below normal a
+  night is. The radar errs towards missing a cold wave rather than inventing one.
+- It is WinterCare's reading of a forecast, not an official IMD warning.
+
+### Request priority: a score from 0 to 100
+
+| Factor | Max | Based on |
+| --- | ---: | --- |
+| Reported urgency | 35 | the organization's rating: critical 35, high 27, medium 18, low 9 |
+| People affected | 20 | ≤10 people: 6 · ≤25: 10 · ≤50: 13 · ≤100: 16 · ≤250: 18 · more: 20 · not reported: 6 |
+| Winter severity | 15 | the highest of: the typical January low, the coldest forecast night, and a floor of 12 for a forecast cold wave or 15 for a severe one. A mild forecast never lowers it. |
+| Core warmth items | 10 | the share of blankets, sleeping bags, jackets, thermals and heaters. Accessories count half. |
+| Time waiting | 10 | under 1 day: 2 · under 3 days: 4 · under 7 days: 7 · 7 days or more: 10 |
+| Can be served now | 10 | the share of the unmatched need that eligible stock covers |
+
+Levels: **critical** from 75, **high** from 55, **medium** from 35, otherwise **low**. Every
+analysis lists its three strongest factors in a one-line summary. It adds caveats, for example
+when the AI level differs from the organization's own rating, or when the demo forecast is in
+use.
+
+### Matching: who gets what
+
+Open needs are served **in priority order**, so the most urgent requests get first pick of
+scarce stock. For each need, every eligible stock lot gets a score out of 100:
+
+| Factor | Max | Rule |
+| --- | ---: | --- |
+| Quantity fit | 30 | the share of the remaining need this lot can cover |
+| Proximity | 30 | great-circle (haversine) distance to the organization: ≤10 km: 30 · ≤25 km: 26 · ≤75 km: 20 · ≤200 km: 13 · ≤500 km: 7 · farther: 3 |
+| Condition | 20 | new 20 · like new 18 · good 15 · fair 8 |
+| Urgency | 20 | the request's priority score, scaled to 20 |
+
+Lots are taken in score order until the need is covered. Ties go to the nearer lot, then the
+older donation. Each lot's remaining stock is tracked across the whole run, so one run never
+promises the same item twice and never proposes more than a request still needs.
+
+Hard rules: matching never recommends stock that breaks them, and it shows the reason:
+
+| Items | Minimum condition | Why |
+| --- | --- | --- |
+| Thermal wear, socks | like new | worn next to the skin (hygiene) |
+| Room heaters | good | must work safely |
+| Any item | | a pairing an administrator rejected is never proposed again |
+
+### Bol ke bataiye: Hindi, Hinglish and English requests
+
+| Reads | How |
+| --- | --- |
+| Items | Hindi, Hinglish and English names: कंबल / kambal / blanket, रजाई / razai, स्वेटर, मोजे / moze, दस्ताने / dastane, and others |
+| Quantities | digits (Western or Devanagari), number words in all three languages, "दो सौ" (200), "डेढ़ सौ" (150), "two dozen" (24). Words that are also ordinary words, such as "do", only count next to an item. |
+| People | a stated total (60 लोग / log / people). Otherwise children, elderly people and other groups are added up. Families are reported but never turned into a head count. |
+| Urgency | cue words: तुरंत / turant → critical; जल्दी / jaldi / urgent / aaj raat → high; and "koi jaldi nahi" → low |
+| City and place | city names with Hindi spellings, and the kind of place: रैन बसेरा (night shelter), अनाथालय (orphanage) and more |
+
+Spelling variants are normalised (nukta, chandrabindu, Devanagari digits, invisible joiners),
+but evidence is quoted exactly as written. The parser only drafts the form: the organization
+checks every field, and an administrator reviews the request as usual.
+
+### Donation check
+
+Donors describe a donation in plain words. The classifier finds item mentions (including local
+terms such as razai, monkey cap and muffler), the quantity before or after each item, the
+condition, and words that suggest damage. If the donor also filled in item lines, it reports
+where the two agree or differ, so the reviewing admin knows what to check. Its confidence is an
+agreement score, not a statistical probability.
+
+## Safety, transparency and privacy
+
+- **A person approves every allocation.** Every engine response that ranks or scores says
+  `"human_review": "required"`, and nothing is ever approved automatically.
+- **No item is allocated twice, even under concurrent use.** Stock is reserved with conditional
+  database updates that succeed only if enough is still available. Database CHECK constraints
+  are a second guard. A partial unique index allows only one active volunteer per allocation.
+  The backend tests include two administrators approving at the same moment.
+- **Fulfilment means delivery.** A request becomes fulfilled only when every requested item has
+  been delivered, not when it has been allocated.
+- **A full audit trail.** Every stock change is a row in an append-only inventory ledger.
+- **Transparent ranking.** Every factor behind a priority or a match is shown with its points.
+  The what-if slider lets an admin see how sensitive the order is to the forecast.
+- **Privacy by role.**
+  - The public map shows city totals only.
+  - Organizations do not see donor names.
+  - Donors do not see volunteer names or anyone's contact details.
+  - Another user's records are reported as "not found".
+- **Honest labels.** The demo forecast is labelled wherever it appears. If the live forecast
+  fails, the app says it is using typical January lows. The voice panel says that Chrome and
+  Edge send audio to Google or Microsoft for speech recognition, and that WinterCare receives
+  only the text.
+
+## AWS: the engine as a Lambda function
+
+The AI engine is also packaged as an **AWS Lambda function behind an HTTP API, defined with AWS
+SAM**. It has five routes: `/health`, `/classify`, `/priority`, `/match` and `/parse-request`. It
+is built and run locally with the open-source **AWS SAM CLI** and AWS's Lambda runtime image in
+Docker.
+
+- **Same code.** The Lambda package holds only the engine's 13 source files (about 98 KB). A
+  staging script proves it needs nothing beyond the standard library. Backend tests check that
+  the Lambda returns exactly what the in-process engine returns.
+- **Switchable.** Set `AI_ENGINE=lambda` in `backend/.env` and the app calls the Lambda (via
+  `sam local start-api`). The AI matching page shows where the engine ran.
+- **Safe fallback.** The backend checks every Lambda answer: the same engine version, every
+  need covered, and no proposal beyond a request's need or a donation's stock. If the Lambda is
+  down, slow or wrong, the backend uses the built-in engine and says so.
+- **Not deployed.** No AWS account or credentials are needed, and the project never runs
+  `sam deploy` or `sam sync`.
+
+Commands, routes and sample events are in [aws/README.md](aws/README.md).
+
+## Built for ₹0
+
+| Part | Cost | How |
+| --- | --- | --- |
+| AI | ₹0 | rule-based Python, with no model API, GPU or key |
+| Weather | ₹0 | [Open-Meteo](https://open-meteo.com/): free for non-commercial use, no key, one cached request for all cities. Or the bundled demo scenario, offline. |
+| Speech | ₹0 | the browser's built-in Web Speech API (Chrome, Edge). Typing works in any browser. |
+| Map | ₹0 | drawn in SVG from latitude and longitude, with no map tiles or geocoding API |
+| AWS | ₹0 | AWS SAM CLI and the Lambda runtime image run locally in Docker, with no AWS account |
+| Database | ₹0 | SQLite, a single file |
+| Fonts, icons | ₹0 | Fraunces (SIL Open Font License, self-hosted) and Lucide (ISC License) |
+
+## Run it locally
+
+You need **Python 3.13** and **Node.js 22.12 or newer**. Docker and the AWS SAM CLI are only
+needed for the Lambda; see [aws/README.md](aws/README.md). The commands are for PowerShell on
+Windows. On macOS or Linux, use `.venv/bin/python` and `cp`.
+
+**Backend** (http://127.0.0.1:8000, API docs at `/docs`):
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env        # then set SECRET_KEY in .env (the file shows how to generate one)
+.\.venv\Scripts\python.exe -m app.seed --reset
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+`python -m app.seed --reset` **deletes and recreates every table**, then loads the demo data:
+16 cities, 23 accounts, past deliveries and open needs. Add `--minimal` for only the small worked
+example.
+
+**Frontend** (http://localhost:5173; Vite forwards `/api` to the backend):
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+**Settings** in `backend/.env`:
+
+| Setting | Values |
+| --- | --- |
+| `WEATHER` | `demo`: the bundled cold-wave scenario, which works offline and is the same every time · `live`: Open-Meteo · `off`: typical January lows only |
+| `AI_ENGINE` | `local` (default) · `lambda`: the SAM local API at `AI_LAMBDA_URL`, falling back to local |
+| `SECRET_KEY` | required, at least 32 characters; signs login tokens |
+
+## Tests
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest      # 288 tests
+cd ..\frontend
+npm run lint                              # oxlint, warnings fail the check
+npm run build
+```
+
+The backend tests cover the engine (cold-wave criteria, priority, matching, the Hindi and
+Hinglish parser), every API route and role, the workflow from donation to delivery, concurrent
+approvals, the Lambda handler and its parity with the in-process engine, the Lambda fallback,
+the weather modes, the Warmth Map, the donor journey and the demo seed. During development, each
+feature was also exercised end to end in Microsoft Edge at desktop and phone widths, with
+browser scripts that are not part of this repository.
+
+## Project structure
+
+```
+WinterCare/
+├── frontend/                React app (JavaScript, JSX)
+│   └── src/
+│       ├── pages/           public pages and the role-based app under /app
+│       ├── components/      ui, weather (radar), warmth (map), voice, journey, ai
+│       ├── hooks/           data loading, speech recognition
+│       └── services/        API calls
+├── backend/                 FastAPI app
+│   ├── app/
+│   │   ├── ai/              the AI engine: pure Python, standard library only
+│   │   ├── api/             REST routes under /api
+│   │   ├── services/        workflow, inventory, matching, fulfilment, weather, warmth map, journey
+│   │   ├── models/          SQLAlchemy models
+│   │   ├── schemas/         Pydantic request and response models
+│   │   ├── core/            settings, security, enums, the city list
+│   │   ├── database/        engine, session, base model
+│   │   └── seed.py          demo data (seed_story.py adds the cold-wave story)
+│   └── tests/               pytest
+├── aws/                     AWS SAM template, engine staging script, sample events
+└── docs/screenshots/
+```
+
+## Limitations
+
+- **Rule-based, not machine learning.** This was a deliberate choice, for explanations and
+  repeatable results. The weights are reasoned judgements, not values fitted to data.
+- **Approximate climate data.** City coordinates, elevations and typical January lows are
+  approximations kept in the code. WinterCare covers 16 cities in North and North-East India.
+- **Voice needs Chrome or Edge and an internet connection.** Typing works everywhere.
+- **Invented demo data.** The people, organizations and the demo forecast are made up. With
+  `WEATHER=live`, forecasts are real.
+- **Runs locally.** It has not been deployed. SQLite suits one machine; the database layer is
+  SQLAlchemy, and the partial unique index is also declared for PostgreSQL.
+
+## Credits
+
+- Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Cold-wave criteria from the India Meteorological Department's
+  [FAQ on Cold Wave](https://internal.imd.gov.in/section/nhac/dynamic/faq.pdf).
+  WinterCare is not affiliated with IMD.
+- Icons by [Lucide](https://lucide.dev/) (ISC License). The display font is
+  [Fraunces](https://fonts.google.com/specimen/Fraunces) (SIL Open Font License).
+- The [AWS SAM CLI](https://github.com/aws/aws-sam-cli) (Apache License 2.0) and the public AWS
+  Lambda base image for Python, from Amazon Web Services.

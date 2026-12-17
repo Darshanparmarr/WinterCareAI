@@ -17,10 +17,11 @@ backend/app/ai/          the engine: pure Python functions, standard library onl
   coldwave.py            night-time low forecast -> cold-wave outlook by IMD's criteria
   priority.py            relief request (+ its city's forecast) -> score 0-100 with explained factors
   matching.py            needs + stock -> ranked, explained recommendations
+  request_parser.py      a request in Hindi, Hinglish or English -> a draft of the request form
   lambda_handler.py      Lambda entry point: HTTP event -> engine -> JSON response
 aws/
   stage_engine.py        copies only the engine's modules into .build/engine (the CodeUri)
-  template.yaml          SAM template: one function, four HTTP API routes
+  template.yaml          SAM template: one function, five HTTP API routes
   events/*.json          sample events for sam local invoke
 ```
 
