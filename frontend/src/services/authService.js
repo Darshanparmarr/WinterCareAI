@@ -1,64 +1,46 @@
-// -----------------------------------------------------------------------------
-// PHASE 2 PREVIEW IMPLEMENTATION (no backend yet)
-//
-// Keeps a demo session in localStorage so the UI and role-based navigation can be
-// built and reviewed. In Phase 3 the bodies of login/register/logout are replaced by
-// calls to the FastAPI /api/auth endpoints; the function signatures stay the same,
-// so no page or component needs to change.
-// -----------------------------------------------------------------------------
+import api from './api'
+import { clearSession, getSession, saveSession, saveUser } from './session'
 
-const SESSION_KEY = 'wintercare.session'
-
-// Demo accounts for reviewing each role. Phase 3 seeds the same accounts in the database.
+// Demo accounts created by the backend seed script (python -m app.seed --reset).
 export const DEMO_PASSWORD = 'WinterCare@2026'
 
 export const DEMO_ACCOUNTS = [
-  { role: 'donor', name: 'Priya Mehta', email: 'donor@wintercare.demo' },
-  { role: 'volunteer', name: 'Rohan Verma', email: 'volunteer@wintercare.demo' },
-  { role: 'organization', name: 'Kavya Nair', organizationName: 'Snowline Relief Collective', email: 'ngo@wintercare.demo' },
-  { role: 'admin', name: 'Asha Iyer', email: 'admin@wintercare.demo' },
+  { role: 'donor', email: 'donor@wintercare.demo' },
+  { role: 'volunteer', email: 'volunteer@wintercare.demo' },
+  { role: 'organization', email: 'ngo@wintercare.demo' },
+  { role: 'admin', email: 'admin@wintercare.demo' },
 ]
 
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-function saveSession(user) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ user }))
-  return user
-}
-
-/** Return the signed-in user from the stored session, or null. */
+/** The signed-in user from the stored session, or null (a session without a token is ignored). */
 export function getStoredUser() {
-  try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY))?.user ?? null
-  } catch {
-    return null
-  }
+  const session = getSession()
+  return session?.token ? session.user : null
 }
 
-/** Sign in. Resolves to the user object, or throws an Error with a user-facing message. */
 export async function login({ email, password }) {
-  await wait(350)
-  const account = DEMO_ACCOUNTS.find((a) => a.email === email.trim().toLowerCase())
-  if (!account || password !== DEMO_PASSWORD) {
-    throw new Error('Incorrect email or password.')
-  }
-  return saveSession({ id: account.email, ...account })
+  const { data } = await api.post('/auth/login', { email, password })
+  saveSession(data.access_token, data.user)
+  return data.user
 }
 
-/** Create an account and sign in. Resolves to the new user object. */
-export async function register({ name, email, role, organizationName }) {
-  await wait(450)
-  return saveSession({
-    id: email.trim().toLowerCase(),
-    name: name.trim(),
-    email: email.trim().toLowerCase(),
-    role,
-    ...(role === 'organization' && { organizationName: organizationName.trim() }),
-  })
+export async function register({ name, email, password, role, organizationName, city }) {
+  const payload = { full_name: name, email, password, role }
+  if (role === 'organization') {
+    payload.organization_name = organizationName
+    payload.city = city
+  }
+  const { data } = await api.post('/auth/register', payload)
+  saveSession(data.access_token, data.user)
+  return data.user
+}
+
+/** Re-read the signed-in user from the server (e.g. after an organization is verified). */
+export async function fetchCurrentUser() {
+  const { data } = await api.get('/auth/me')
+  saveUser(data)
+  return data
 }
 
 export function logout() {
-  localStorage.removeItem(SESSION_KEY)
+  clearSession()
 }

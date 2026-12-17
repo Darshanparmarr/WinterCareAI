@@ -1,6 +1,6 @@
 import { LayoutDashboard, LogOut, Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { NavLink, Outlet } from 'react-router'
 import Logo from '../components/brand/Logo'
 import ScrollToTop from '../components/layout/ScrollToTop'
 import { useAuth } from '../hooks/useAuth'
@@ -46,7 +46,7 @@ function SidebarLink({ to, end, icon: Icon, label, onClick }) {
 function SidebarContent({ user, onNavigate, onLogout }) {
   const role = ROLE_META[user.role]
   const RoleIcon = role.icon
-  const displayName = user.organizationName ?? user.name
+  const displayName = user.organization?.name ?? user.full_name
 
   return (
     <div className="flex h-full flex-col">
@@ -100,7 +100,6 @@ function SidebarContent({ user, onNavigate, onLogout }) {
 /** Signed-in application shell: role-based sidebar (drawer on mobile) + page content. */
 export default function AppLayout() {
   const { user, logout } = useAuth()
-  const navigate = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const closeDrawer = () => setDrawerOpen(false)
 
@@ -113,19 +112,12 @@ export default function AppLayout() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [drawerOpen])
 
-  // After logout the route guard sends the user to /login; navigating there explicitly
-  // keeps a single destination (and makes switching demo accounts quick).
-  const handleLogout = () => {
-    logout()
-    navigate('/login', { replace: true })
-  }
-
   return (
     <div className="min-h-screen bg-cream-100">
       <ScrollToTop />
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 bg-charcoal-900 lg:block">
-        <SidebarContent user={user} onLogout={handleLogout} />
+        <SidebarContent user={user} onLogout={logout} />
       </aside>
 
       {drawerOpen && (
@@ -140,7 +132,7 @@ export default function AppLayout() {
             >
               <X className="size-5" />
             </button>
-            <SidebarContent user={user} onNavigate={closeDrawer} onLogout={handleLogout} />
+            <SidebarContent user={user} onNavigate={closeDrawer} onLogout={logout} />
           </aside>
         </div>
       )}

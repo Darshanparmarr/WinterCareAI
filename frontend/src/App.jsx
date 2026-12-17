@@ -2,14 +2,31 @@ import { Route, Routes } from 'react-router'
 import RequireAuth from './components/RequireAuth'
 import AppLayout from './layouts/AppLayout'
 import PublicLayout from './layouts/PublicLayout'
+import InventoryPage from './pages/app/admin/InventoryPage'
+import UsersPage from './pages/app/admin/UsersPage'
 import ComingSoonPage from './pages/app/ComingSoonPage'
 import DashboardPage from './pages/app/DashboardPage'
+import DonationsPage from './pages/app/donations/DonationsPage'
+import RequestsPage from './pages/app/requests/RequestsPage'
 import HowItWorksPage from './pages/HowItWorksPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import RegisterPage from './pages/RegisterPage'
 import { APP_SECTIONS } from './utils/navigation'
+
+// Sections with a real page; the rest show ComingSoonPage until their phase lands.
+const SECTION_PAGES = {
+  donations: DonationsPage,
+  requests: RequestsPage,
+  users: UsersPage,
+  inventory: InventoryPage,
+}
+
+function sectionElement(section) {
+  const Page = SECTION_PAGES[section.path]
+  return Page ? <Page /> : <ComingSoonPage section={section} />
+}
 
 export default function App() {
   return (
@@ -40,9 +57,7 @@ export default function App() {
             key={section.path}
             path={section.path}
             element={
-              <RequireAuth roles={section.roles}>
-                <ComingSoonPage section={section} />
-              </RequireAuth>
+              <RequireAuth roles={section.roles}>{sectionElement(section)}</RequireAuth>
             }
           />
         ))}

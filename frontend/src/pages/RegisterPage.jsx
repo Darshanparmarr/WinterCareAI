@@ -1,11 +1,15 @@
-import { BuildingComplex, CircleX, Info, Lock, Mail, MapPin, User } from 'lucide-react'
+import { BuildingComplex, CircleX, Info, Lock, Mail, User } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import AuthShell from '../components/auth/AuthShell'
 import Button from '../components/ui/Button'
+import SelectField from '../components/ui/SelectField'
 import TextField from '../components/ui/TextField'
 import { useAuth } from '../hooks/useAuth'
+import { useFieldErrors } from '../hooks/useFieldErrors'
+import { useMeta } from '../hooks/useMeta'
 import { cn } from '../utils/cn'
+import { getErrorMessage } from '../utils/errors'
 import { ROLE_META, ROLES, SELF_REGISTER_ROLES } from '../utils/roles'
 import { isValidEmail, PASSWORD_HINT, passwordError } from '../utils/validation'
 
@@ -16,7 +20,7 @@ function validate(form, role) {
   if (form.name.trim().length < 2) errors.name = 'Enter your full name.'
   if (role === ROLES.ORGANIZATION) {
     if (form.organizationName.trim().length < 2) errors.organizationName = 'Enter your organization’s name.'
-    if (form.city.trim().length < 2) errors.city = 'Enter the city you operate in.'
+    if (!form.city) errors.city = 'Choose the city you operate in.'
   }
   if (!isValidEmail(form.email)) errors.email = 'Enter a valid email address.'
   const weak = passwordError(form.password)
@@ -63,11 +67,12 @@ function RoleSelector({ value, onChange }) {
 
 export default function RegisterPage() {
   const { register, isAuthenticated } = useAuth()
+  const { meta } = useMeta()
   const [searchParams] = useSearchParams()
   const requestedRole = searchParams.get('role')
   const [role, setRole] = useState(SELF_REGISTER_ROLES.includes(requestedRole) ? requestedRole : ROLES.DONOR)
   const [form, setForm] = useState(EMPTY_FORM)
-  const [errors, setErrors] = useState({})
+  const [errors, setErrors, clearError] = useFieldErrors()
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -76,7 +81,10 @@ export default function RegisterPage() {
   }
 
   const isOrganization = role === ROLES.ORGANIZATION
-  const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
+  const update = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }))
+    clearError(field)
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -89,7 +97,7 @@ export default function RegisterPage() {
     try {
       await register({ ...form, role })
     } catch (error) {
-      setFormError(error.message)
+      setFormError(getErrorMessage(error))
       setSubmitting(false)
     }
   }
@@ -127,11 +135,11 @@ export default function RegisterPage() {
               onChange={update('organizationName')}
               error={errors.organizationName}
             />
-            <TextField
+            <SelectField
               label="City"
               name="city"
-              autoComplete="address-level2"
-              icon={MapPin}
+              placeholder={meta ? 'Select a city' : 'Loading cities…'}
+              options={(meta?.cities ?? []).map((city) => ({ value: city.name, label: `${city.name}, ${city.state}` }))}
               value={form.city}
               onChange={update('city')}
               error={errors.city}

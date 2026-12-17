@@ -17,7 +17,7 @@ function greeting(date = new Date()) {
 export default function DashboardPage() {
   const { user } = useAuth()
   const role = ROLE_META[user.role]
-  const firstName = user.name.split(' ')[0]
+  const firstName = user.full_name.split(' ')[0]
 
   return (
     <>

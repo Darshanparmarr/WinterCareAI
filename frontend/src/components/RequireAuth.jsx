@@ -7,11 +7,13 @@ import { useAuth } from '../hooks/useAuth'
  * the same permissions on every API call (Phase 3).
  */
 export default function RequireAuth({ roles, children }) {
-  const { user } = useAuth()
+  const { user, signedOut } = useAuth()
   const location = useLocation()
 
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    // Remember the page only when the visit was interrupted (not signed in yet, or the
+    // session expired), never after a deliberate logout.
+    return <Navigate to="/login" replace state={signedOut ? null : { from: location.pathname }} />
   }
   if (roles && !roles.includes(user.role)) {
     return <Navigate to="/app" replace />

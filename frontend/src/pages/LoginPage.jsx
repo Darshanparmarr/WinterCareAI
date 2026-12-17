@@ -1,11 +1,13 @@
-import { CircleX, Lock, Mail } from 'lucide-react'
+import { CircleX, Info, Lock, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import AuthShell from '../components/auth/AuthShell'
 import Button from '../components/ui/Button'
 import TextField from '../components/ui/TextField'
 import { useAuth } from '../hooks/useAuth'
+import { useFieldErrors } from '../hooks/useFieldErrors'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../services/authService'
+import { getErrorMessage } from '../utils/errors'
 import { ROLE_META } from '../utils/roles'
 import { isValidEmail } from '../utils/validation'
 
@@ -19,10 +21,10 @@ function validate({ email, password }) {
 }
 
 export default function LoginPage() {
-  const { login, isAuthenticated } = useAuth()
+  const { login, isAuthenticated, notice } = useAuth()
   const location = useLocation()
   const [form, setForm] = useState({ email: '', password: '' })
-  const [errors, setErrors] = useState({})
+  const [errors, setErrors, clearError] = useFieldErrors()
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -31,7 +33,10 @@ export default function LoginPage() {
     return <Navigate to={location.state?.from ?? '/app'} replace />
   }
 
-  const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
+  const update = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }))
+    clearError(field)
+  }
 
   async function signIn(credentials) {
     setFormError('')
@@ -39,7 +44,7 @@ export default function LoginPage() {
     try {
       await login(credentials)
     } catch (error) {
-      setFormError(error.message)
+      setFormError(getErrorMessage(error))
       setSubmitting(false)
     }
   }
@@ -54,6 +59,12 @@ export default function LoginPage() {
   return (
     <AuthShell title="Welcome back" subtitle="Log in to continue coordinating winter relief.">
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        {notice && !formError && (
+          <p role="status" className="flex items-center gap-2 rounded-xl bg-frost-50 px-4 py-3 text-sm text-frost-700">
+            <Info className="size-4 shrink-0" aria-hidden="true" />
+            {notice}
+          </p>
+        )}
         {formError && (
           <p role="alert" className="flex items-center gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
             <CircleX className="size-4 shrink-0" aria-hidden="true" />
