@@ -2,6 +2,7 @@ import { ArrowDown, Check, History, Mail, MapPin, PackageCheck, Truck } from 'lu
 import { useState } from 'react'
 import ConfirmDialog from '../../../components/app/ConfirmDialog'
 import ReasonDialog from '../../../components/app/ReasonDialog'
+import { DeadlineNote } from '../../../components/distribution/DeliveryDeadline'
 import Alert from '../../../components/ui/Alert'
 import Button from '../../../components/ui/Button'
 import Card from '../../../components/ui/Card'
@@ -105,6 +106,8 @@ function TaskCard({ task, busy, onAction, onDecline, onDeliver }) {
         <Stop icon={PackageCheck} title="Deliver to" place={`${d.request.organization.name}, ${d.request.city}`} person={d.request.contact} />
       </div>
 
+      {ACTIVE.includes(task.status) && d.deadline && <DeadlineNote deadline={d.deadline} className="mt-5" />}
+
       <div className="mt-5 border-t border-cream-200 pt-4">
         <TaskSteps task={task} />
       </div>
@@ -187,7 +190,7 @@ export default function TasksPage() {
     <>
       <PageHeader
         title="My tasks"
-        description="Pickups and deliveries assigned to you. Update each step from the field so donors and organizations can follow along."
+        description="Pickups and deliveries assigned to you, soonest cold first: each should arrive before the cold wave reaches its city. Update each step from the field so donors and organizations can follow along."
       />
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">

@@ -16,14 +16,17 @@ where their blanket went.
 WinterCare AI connects donors, relief organizations, volunteers and administrators.
 
 - **Cold-Wave Radar:** reads the next seven nights' forecast for 16 cities in North and
-  North-East India with the India Meteorological Department's cold-wave criteria. A coming cold wave raises the priority
-  of that city's requests.
+  North-East India with the India Meteorological Department's cold-wave criteria. A coming
+  cold wave raises the priority of that city's requests.
 - **AI matching:** recommends which donation should go to which request, ranked and explained
   point by point. An administrator approves every allocation, and the database makes sure no
   item is ever allocated twice.
 - **Cold-wave watch and warmth appeals:** every evening, a scheduled job works out what each
   city in the cold's path will still be missing, and asks donors for it in English and Hindi.
   One click opens a donation form already filled in.
+- **Deliver before the cold:** every delivery gets a deadline, nightfall on the night the cold
+  reaches its city. Admins and volunteers see deliveries soonest cold first, with when each must
+  leave, and any that would arrive too late are flagged.
 - **Bol ke bataiye ("say it and tell us"):** organizations speak or type a request in Hindi,
   Hinglish or English, and WinterCare drafts the form, quoting the words each answer came from.
 - **Warmth Map, what-if cold snap and Donor Warmth Journey:** see where warmth is moving, test
@@ -49,7 +52,7 @@ exactly the same code, and the tests check that they give the same answers.
 
 The AI is rule-based and deterministic: every score is a sum of named factors that the app
 shows, so an administrator can check every number. React, Vite and Tailwind on the front end;
-FastAPI, SQLAlchemy and SQLite on the back end; live forecasts from Open-Meteo. 337 automated
+FastAPI, SQLAlchemy and SQLite on the back end; live forecasts from Open-Meteo. 355 automated
 tests. It costs ₹0 to run: no paid APIs, no API keys, no cloud bill.
 
 Honest notes: the demo forecast, people and organizations are invented, and the app labels the

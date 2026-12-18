@@ -1,6 +1,7 @@
-import { ArrowRight, Route, Truck, UserPlus } from 'lucide-react'
+import { ArrowRight, Hourglass, Route, Truck, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import ConfirmDialog from '../../../components/app/ConfirmDialog'
+import { DeadlineCell } from '../../../components/distribution/DeliveryDeadline'
 import Alert from '../../../components/ui/Alert'
 import Button from '../../../components/ui/Button'
 import EmptyState from '../../../components/ui/EmptyState'
@@ -13,6 +14,7 @@ import StatusBadge from '../../../components/ui/StatusBadge'
 import { Table, Td, Th } from '../../../components/ui/Table'
 import { useApiResource } from '../../../hooks/useApiResource'
 import { assignVolunteer, cancelDistribution, listDistributions, listVolunteers } from '../../../services/distributionService'
+import { racingTheCold } from '../../../utils/deadlines'
 import { getErrorMessage } from '../../../utils/errors'
 import { formatDate, formatDateTime, formatKm } from '../../../utils/format'
 
@@ -112,16 +114,24 @@ export default function DistributionPage() {
   const visible = records.filter(current.test)
   const tabs = FILTERS.map((f) => ({ value: f.value, label: f.label, count: records.filter(f.test).length }))
   const delivered = records.filter((d) => d.status === 'DELIVERED')
+  const racing = racingTheCold(records.map((d) => d.deadline))
 
   return (
     <>
       <PageHeader
         title="Distribution"
-        description="Every approved allocation from pickup to delivery. Assign a volunteer to each one; their updates from the field appear here."
+        description="Every approved allocation from pickup to delivery, soonest cold first: each one should arrive before the cold wave reaches its city. Assign a volunteer to each; their updates from the field appear here."
       />
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Needs a volunteer" value={records.filter(needsVolunteer).length} icon={UserPlus} tone={records.some(needsVolunteer) ? 'warning' : 'default'} />
+        <StatTile
+          label="Racing the cold"
+          value={racing.total}
+          icon={Hourglass}
+          tone={racing.total ? 'warning' : 'default'}
+          hint={racing.total ? `${racing.late} may arrive after the cold · ${racing.tight} tight` : 'Everything on its way is ahead of the cold'}
+        />
         <StatTile label="In transit" value={records.filter((d) => d.status === 'IN_TRANSIT').length} icon={Truck} />
         <StatTile
           label="Items delivered"
@@ -138,6 +148,11 @@ export default function DistributionPage() {
           </Alert>
         )}
         {error && <Alert tone="error">{getErrorMessage(error)}</Alert>}
+        {racing.late > 0 && (
+          <Alert tone="warning" title={`${racing.late === 1 ? '1 delivery' : `${racing.late} deliveries`} may arrive after the cold`}>
+            Assign a volunteer and send it now, or cancel it and approve a closer donation. Each one says why under Before the cold.
+          </Alert>
+        )}
         <FilterTabs tabs={tabs} value={filter} onChange={setFilter} label="Filter allocations" />
       </div>
 
@@ -153,6 +168,7 @@ export default function DistributionPage() {
               <Th>Pickup</Th>
               <Th aria-label="to" />
               <Th>Deliver to</Th>
+              <Th>Before the cold</Th>
               <Th>Volunteer</Th>
               <Th>Status</Th>
               <Th className="text-right">Actions</Th>
@@ -186,6 +202,9 @@ export default function DistributionPage() {
                     <p className="mt-0.5 text-xs text-charcoal-500">
                       Request #{d.request.id} · {d.request.city}
                     </p>
+                  </Td>
+                  <Td>
+                    <DeadlineCell deadline={d.deadline} />
                   </Td>
                   <Td>
                     {assignment ? (

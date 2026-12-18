@@ -1,6 +1,6 @@
 # WinterCare AI: 3-minute demo video script
 
-**Target length: 2:52** (YouTube limit for the hackathon: 3:00). The narration is about 355 words,
+**Target length: 2:55** (YouTube limit for the hackathon: 3:00). The narration is about 360 words,
 which leaves room for clicks and short pauses at a calm pace. Record scene by scene, then join
 the clips: a retake then costs one scene, not the whole video.
 
@@ -94,27 +94,28 @@ Jaipur moving to the top of **Matching order under the what-if**. Click **Back t
 > degrees colder? Jaipur's request jumps to the top of the queue. It's for planning: nothing is
 > saved.
 
-### 4. AI matching (0:45 to 1:17)
+### 4. AI matching and the deadline (0:45 to 1:20)
 
 **Show:** **AI matching** → **Run AI matching**. Let the success message stay on screen for a
 moment: with the Lambda on, it ends "Computed by the AWS Lambda function (run locally with AWS
 SAM)". Scroll to **Jackets for rough sleepers at the night shelter** (Delhi). Point at the
 recommendation of 40 jackets from Chandigarh and its four score bars. Open **Why this
-priority?**, then click **Approve**.
+priority?**, then click **Approve**. Open **Distribution**: the Delhi jackets are first, and
+**Before the cold** says "Leave Chandigarh by …, 7:30 am". Rest the pointer there.
 
 **Say:**
 > Delhi and Jaipur both need jackets, and Chandigarh has forty-five. Jaipur has waited longer,
 > but Delhi faces a severe cold wave now. I run AI matching. Delhi's night shelter gets forty
-> jackets first, and every point of the score is explained. The AI only recommends. I approve,
-> and the database makes sure no item is ever allocated twice.
+> jackets first, and every point of the score is explained. The AI only recommends; I approve.
+> And the delivery gets a deadline: leave Chandigarh by the morning the cold reaches Delhi.
 
 **Between takes, off camera:**
-1. As admin, open **Distribution**, pick **Rohan Verma** for the Delhi allocation, and click
-   **Assign volunteer**.
+1. As admin, on **Distribution**, click **Assign** on the Delhi allocation, pick **Rohan Verma**,
+   and click **Assign volunteer**.
 2. Log in as **volunteer** (`volunteer@wintercare.demo`, one click on the login page).
 3. In **My tasks**, click **Accept task**, then **Mark picked up**, then **Mark delivered**.
 
-### 5. Bol ke bataiye (1:17 to 1:42)
+### 5. Bol ke bataiye (1:20 to 1:45)
 
 **Show:** Raghav's window. **Relief requests → New request**. Choose **हिन्दी**, click **Speak**,
 say the Hindi line, then click **Stop** and **Fill the form**. Point down the **Understood**
@@ -141,7 +142,7 @@ cards.
 **If the microphone mishears:** click the **Hindi** example instead, then **Fill the form**. It
 is the same sentence.
 
-### 6. Donor Warmth Journey (1:42 to 1:58)
+### 6. Donor Warmth Journey (1:45 to 2:01)
 
 **Show:** Harpreet's window. Open **My donations**, reload, and click **Follow its journey** on the
 45 jackets. Point at the **Why WinterCare AI sent it here** panel, then down the five ticked
@@ -154,7 +155,7 @@ steps.
 **If you skipped the volunteer steps:** the journey still shows the cold-wave reason, with
 "Volunteer assigned" marked **Next**. The line works as it is.
 
-### 7. The nightly watch on AWS Lambda (1:58 to 2:34)
+### 7. The nightly watch on AWS Lambda (2:01 to 2:37)
 
 **Show:**
 1. The watch terminal: press the up arrow and Enter. Let the final line appear, with
@@ -174,7 +175,7 @@ steps.
 and say "Every evening at six, an AWS Lambda function on an EventBridge schedule runs this
 watch. Here I run it from the dashboard." in place of the second and third sentences.
 
-### 8. Under the hood and close (2:34 to 2:52)
+### 8. Under the hood and close (2:37 to 2:55)
 
 **Show:**
 1. The GitHub README's architecture diagram, for about 5 seconds.
@@ -194,10 +195,10 @@ watch. Here I run it from the dashboard." in place of the second and third sente
 - **Description:**
   > WinterCare AI is a winter relief platform for North India. It reads the forecast with IMD's
   > cold-wave criteria, ranks relief requests, and recommends explained donation-to-request
-  > matches that an administrator approves. Every evening a scheduled watch raises appeals to
-  > donors, in English and Hindi, for whatever the cities in the cold's path will still be
-  > missing. It also takes requests spoken in Hindi, Hinglish or English, and shows donors where
-  > their donation went. The AI engine also runs as AWS Lambda functions with AWS SAM (locally),
+  > matches that an administrator approves, each with a deadline to arrive before the cold.
+  > Every evening a scheduled watch raises appeals to donors, in English and Hindi, for whatever
+  > the cities in the cold's path will still be missing. It also takes requests spoken in Hindi,
+  > Hinglish or English, and shows donors where their donation went. The AI engine also runs as AWS Lambda functions with AWS SAM (locally),
   > including the nightly watch on an EventBridge schedule. Built for ₹0. The demo forecast in
   > this video is invented and is labelled as such in the app.
   >

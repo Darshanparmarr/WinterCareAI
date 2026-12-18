@@ -1,6 +1,7 @@
 """Response and request bodies for AI classification, matching, distribution and volunteer tasks."""
 
-from typing import Any
+from datetime import date
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -142,6 +143,26 @@ class RequestRef(BaseModel):
     contact: UserBrief | None = Field(description="Shown to admins and the assigned volunteer only.")
 
 
+class DeliveryDeadline(BaseModel):
+    """Deliver before the cold (services/deadlines.py)."""
+
+    state: Literal["late", "tight", "on_time", "clear", "no_forecast"] = Field(
+        description="late: cannot arrive before the cold; tight: under 12 hours to spare; on_time; "
+        "clear: no cold-wave night in the destination's forecast; no_forecast."
+    )
+    city: str
+    level: str | None = Field(description="The destination's cold-wave outlook level.")
+    label: str | None
+    cold_from: date | None = Field(description="The first night that meets IMD's cold-wave criteria.")
+    deliver_by: UtcDatetime | None = Field(description="Nightfall (18:00 IST) that day.")
+    leave_by: UtcDatetime | None = Field(description="Latest departure from the pickup city (awaiting pickup only).")
+    expected_at: UtcDatetime | None = Field(description="Estimated arrival (on the road only).")
+    road_hours: float = Field(description="1.3 x the straight-line distance at 30 km/h.")
+    headline: str
+    summary: str
+    source: Literal["live", "demo", "typical"] = Field(description="Where the forecast came from.")
+
+
 class DistributionOut(BaseModel):
     id: int
     status: DistributionStatus
@@ -155,6 +176,9 @@ class DistributionOut(BaseModel):
     donation: DonationRef
     request: RequestRef
     assignment: AssignmentBrief | None = Field(description="The active assignment, otherwise the latest one.")
+    deadline: DeliveryDeadline | None = Field(
+        default=None, description="For allocations on their way, on the distribution and task lists."
+    )
 
 
 # --- Matching ------------------------------------------------------------------------

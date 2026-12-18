@@ -32,6 +32,7 @@ from app.core.enums import (
     RequestStatus,
     UserRole,
 )
+from app.services import deadlines
 from app.services.errors import ConflictError, NotFoundError
 from app.services.inventory import record_movement
 from app.services.workflow import change_status
@@ -122,11 +123,34 @@ def current_assignment(record: DistributionRecord) -> VolunteerAssignment | None
     return record.assignments[-1] if record.assignments else None
 
 
-def distribution_dict(record: DistributionRecord, *, contacts: bool) -> dict:
-    """`contacts` adds donor and organization contact details (admins and the assigned volunteer)."""
+def _deadline(record: DistributionRecord, distance: float, context: deadlines.Context) -> dict | None:
+    """Deliver before the cold: only for allocations that have not been delivered or cancelled."""
+    if record.status not in (DistributionStatus.ALLOCATED, DistributionStatus.IN_TRANSIT):
+        return None
+    on_road_since = None
+    if record.status == DistributionStatus.IN_TRANSIT:
+        assignment = current_assignment(record)
+        on_road_since = assignment.picked_up_at if assignment and assignment.picked_up_at else record.updated_at
+    deadline = deadlines.deadline_for(
+        city=record.request_item.request.city,
+        pickup_city=record.donation_item.donation.pickup_city,
+        distance_km=distance,
+        on_road_since=on_road_since,
+        arrivals=context.arrivals,
+        now=context.now,
+    )
+    return {**deadline, "source": context.source}
+
+
+def distribution_dict(
+    record: DistributionRecord, *, contacts: bool, context: deadlines.Context | None = None
+) -> dict:
+    """`contacts` adds donor and organization contact details (admins and the assigned
+    volunteer); `context` adds the deliver-before-the-cold deadline."""
     item, request_item = record.donation_item, record.request_item
     donation, request = item.donation, request_item.request
     organization = request.organization
+    distance = distance_km(donation.pickup_latitude, donation.pickup_longitude, request.latitude, request.longitude)
     return {
         "id": record.id,
         "status": record.status,
@@ -134,9 +158,7 @@ def distribution_dict(record: DistributionRecord, *, contacts: bool) -> dict:
         "label": CATEGORY_LABELS[item.category],
         "condition": item.condition,
         "quantity": record.quantity,
-        "distance_km": round(
-            distance_km(donation.pickup_latitude, donation.pickup_longitude, request.latitude, request.longitude), 1
-        ),
+        "distance_km": round(distance, 1),
         "created_at": record.created_at,
         "delivered_at": record.delivered_at,
         "donation": {
@@ -153,6 +175,7 @@ def distribution_dict(record: DistributionRecord, *, contacts: bool) -> dict:
             "contact": _user_brief(organization.owner) if contacts else None,
         },
         "assignment": assignment_dict(current_assignment(record)),
+        "deadline": _deadline(record, distance, context) if context else None,
     }
 
 
@@ -172,6 +195,8 @@ def _get_distribution(db: Session, distribution_id: int) -> DistributionRecord:
 
 
 def list_distributions(db: Session, status: DistributionStatus | None = None) -> list[dict]:
+    """Allocations on their way first, soonest cold first (see services/deadlines.py); then
+    delivered and cancelled ones, newest first."""
     stmt = (
         select(DistributionRecord)
         .options(*distribution_options())
@@ -180,7 +205,9 @@ def list_distributions(db: Session, status: DistributionStatus | None = None) ->
     )
     if status is not None:
         stmt = stmt.where(DistributionRecord.status == status)
-    return [distribution_dict(record, contacts=True) for record in db.scalars(stmt).unique()]
+    context = deadlines.context()
+    rows = [distribution_dict(record, contacts=True, context=context) for record in db.scalars(stmt).unique()]
+    return sorted(rows, key=lambda row: deadlines.sort_key(row["deadline"]))
 
 
 def list_volunteers(db: Session) -> list[dict]:
@@ -225,7 +252,7 @@ def assign_volunteer(db: Session, admin: User, distribution_id: int, volunteer_i
     except IntegrityError:  # the partial unique index: someone else assigned it a moment ago
         db.rollback()
         raise ConflictError("A volunteer was just assigned to this allocation by someone else. Refresh and try again.") from None
-    return distribution_dict(_get_distribution(db, distribution_id), contacts=True)
+    return distribution_dict(_get_distribution(db, distribution_id), contacts=True, context=deadlines.context())
 
 
 def _shift(db: Session, model, row_id: int, column: str, delta: int, guard) -> None:
@@ -279,7 +306,7 @@ def _task_query():
     )
 
 
-def task_dict(task: VolunteerAssignment) -> dict:
+def task_dict(task: VolunteerAssignment, context: deadlines.Context | None = None) -> dict:
     return {
         "id": task.id,
         "status": task.status,
@@ -289,7 +316,7 @@ def task_dict(task: VolunteerAssignment) -> dict:
         "picked_up_at": task.picked_up_at,
         "delivered_at": task.delivered_at,
         "assigned_by": _user_brief(task.assigned_by),
-        "distribution": distribution_dict(task.distribution, contacts=True),
+        "distribution": distribution_dict(task.distribution, contacts=True, context=context),
     }
 
 
@@ -302,16 +329,24 @@ def _get_task(db: Session, volunteer: User, task_id: int) -> VolunteerAssignment
 
 
 def list_tasks(db: Session, volunteer: User) -> list[dict]:
+    """Active tasks first, soonest cold first; then the volunteer's history, newest first."""
     tasks = db.scalars(
         _task_query()
         .where(VolunteerAssignment.volunteer_id == volunteer.id)
         .order_by(VolunteerAssignment.created_at.desc(), VolunteerAssignment.id.desc())
     ).unique()
-    return [task_dict(task) for task in tasks]
+    context = deadlines.context()
+    rows = [task_dict(task, context) for task in tasks]
+
+    def key(row: dict) -> tuple:
+        active = row["status"] in ACTIVE_ASSIGNMENT_STATUSES
+        return (0, *deadlines.sort_key(row["distribution"]["deadline"])) if active else (1,)
+
+    return sorted(rows, key=key)
 
 
 def _task_result(db: Session, volunteer: User, task_id: int) -> dict:
-    return task_dict(_get_task(db, volunteer, task_id))
+    return task_dict(_get_task(db, volunteer, task_id), deadlines.context())
 
 
 def accept_task(db: Session, volunteer: User, task_id: int) -> dict:

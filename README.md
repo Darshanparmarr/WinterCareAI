@@ -7,8 +7,9 @@ organizations, volunteers and administrators. It reads the night-time forecast w
 Meteorological Department's cold-wave criteria and ranks relief requests with that in mind. It
 then recommends which donated blankets, jackets and thermals should go where, and explains
 why. Every evening a scheduled watch works out what each city in the cold's path will still be
-missing, and asks donors for it in English and Hindi. People make every decision: an
-administrator approves each allocation, and a volunteer carries it.
+missing, and asks donors for it in English and Hindi. Each delivery gets a deadline: nightfall on
+the night the cold reaches its city. People make every decision: an administrator approves each
+allocation, and a volunteer carries it.
 
 Built solo for **Winter Hacks 2026** (17–20 December 2026). It costs **₹0** to run: there are
 no paid APIs and no cloud bill, and the AWS part runs locally with AWS SAM.
@@ -57,6 +58,7 @@ help, but the help is hard to direct:
 | **Warmth Map** | An SVG map of every city, drawn in the browser: coloured by cold-wave outlook, sized by what is still needed, with lines for delivered, on-the-way and AI-proposed allocations. The public version on the landing page shows city totals only. |
 | **What-if cold snap** | Admins drag a slider to make every night up to 8 °C colder. WinterCare re-reads the cold-wave criteria and shows how the matching order would change. Nothing is saved. |
 | **Cold-wave watch and warmth appeals** | Every evening at 18:00 IST, a second AWS Lambda function on an EventBridge schedule runs AI matching in memory against the forecast. For each city facing a cold wave, it works out what current stock cannot cover and raises an appeal to donors in English and Hindi, on the landing page and the donor dashboard. A donor answers with one click and a prefilled form. The watch never allocates anything. |
+| **Deliver before the cold** | Every delivery on its way gets a deadline: nightfall on the first night its city's forecast meets IMD's criteria. WinterCare works out when it must leave the pickup city, lists deliveries soonest cold first for admins and volunteers, and flags any that would arrive after the cold. |
 | **Bol ke bataiye** ("say it and tell us") | Organizations speak or type a request in Hindi, Hinglish or English. WinterCare drafts the form (items, quantities, people, urgency, city, kind of place) and quotes the words each field came from. |
 | **Donor Warmth Journey** | Donors follow each donation from pledge to delivery: where it went, who it reached, and why WinterCare AI sent it there, including the cold-wave forecast at the time. |
 | **The whole relief workflow** | Four roles with their own views. Admins verify organizations and approve donations and requests. Inventory is an append-only ledger. Volunteers accept, pick up and deliver. A request counts as fulfilled only when its items have actually been delivered. |
@@ -78,6 +80,11 @@ help, but the help is hard to direct:
 | ![Tonight's warmth appeals on the landing page: Leh (severe cold wave, 25 pairs of gloves and 5 thermal wear sets missing), Srinagar (cold wave, 30 sleeping bags) and Jaipur (watch, 25 jackets), each in English and Hindi](docs/screenshots/warmth-appeals.png) | ![The admin's cold-wave watch report: three appeals, the cities stock can cover, the cities at risk with no request, the EventBridge schedule and a Run the watch now button](docs/screenshots/cold-wave-watch.png) |
 | **Warmth appeals**: what the cold will find missing, in English and Hindi | **Cold-wave watch** for admins: covered cities, cities with no request, the schedule |
 
+| | |
+| --- | --- |
+| ![Distribution, soonest cold first: Delhi's 40 jackets must leave Chandigarh by 7:30 am on the day the severe cold wave arrives; four deliveries within Shimla, Leh and Lucknow are due by nightfall the day after. Each is marked Ahead of the cold](docs/screenshots/deliver-before-the-cold.png) | ![A volunteer's task: pick up in Chandigarh, deliver to the Delhi night shelter, and a green note: leave Chandigarh by 7:30 am, the trip takes about 10 hours, and the cold reaches Delhi at nightfall](docs/screenshots/volunteer-deadline.png) |
+| **Deliver before the cold**: deliveries listed by deadline, with when to leave | **A volunteer's task**: when to leave, and why |
+
 ## Try the story in ten minutes
 
 Set up as in [Run it locally](#run-it-locally), with `WEATHER=demo` in `backend/.env`. The demo
@@ -92,8 +99,10 @@ on the login page.
    45. Jaipur has waited longer, but Delhi faces the severe cold wave, so Delhi's night shelter
    gets 40 and Jaipur gets 5. (With `WEATHER=off`, Jaipur goes first.) Open **Why this
    priority?** to see each factor, then **Approve**.
-3. **Distribution**: assign the allocation to Rohan Verma. Log in as **volunteer**
-   (`volunteer@wintercare.demo`) and accept, pick up and deliver it.
+3. **Distribution** lists deliveries by when the cold reaches their city. Delhi's jackets come
+   first: they must leave Chandigarh by the morning the cold wave arrives. Assign them to Rohan
+   Verma. Log in as **volunteer** (`volunteer@wintercare.demo`): the task says when to leave and
+   why. Accept, pick up and deliver it.
 4. **Donor** Harpreet (`harpreet@wintercare.demo`) → **My donations** → **Follow its journey**.
    It says the jackets went to Delhi because the forecast there showed a severe cold wave.
    Imran (`imran@wintercare.demo`) has a delivery that is already finished.
@@ -119,7 +128,7 @@ flowchart LR
   end
   subgraph backend["FastAPI backend"]
     api["REST API /api<br/>JWT login, role checks"]
-    services["Services<br/>workflow, inventory ledger, matching,<br/>fulfilment, warmth map, journey, watch"]
+    services["Services<br/>workflow, inventory ledger, matching,<br/>fulfilment, deadlines, warmth map, journey, watch"]
     weather["Weather service<br/>live · demo · off"]
     choice{"AI_ENGINE"}
   end
@@ -156,7 +165,7 @@ flowchart TD
   priority --> matching
   matching --> approveMatch{"Admin approves<br/>each allocation"}
   approveMatch --> reserve["Stock reserved by a conditional update<br/>never allocated twice"]
-  reserve --> volunteer["Volunteer accepts, picks up, delivers"]
+  reserve --> volunteer["Volunteer accepts, picks up, delivers<br/>by a deadline set by the forecast"]
   volunteer --> fulfilled["Request fulfilled only<br/>when items are delivered"]
   fulfilled --> journey["Donor follows the journey<br/>and sees why it went there"]
 ```
@@ -267,6 +276,31 @@ The admin's report also lists the cities at risk whose needs current stock can c
 the AI matches) and the cities at risk with no open request (worth a call to partners there).
 Donations are not earmarked: a donor who answers an appeal is told that AI matching sends
 their items to the request that needs them most, and the next watch counts them.
+
+### Deliver before the cold: delivery deadlines
+
+Matching decides what goes where; the deadline says by when. It is worked out in
+`backend/app/services/deadlines.py`, outside the engine, and it only orders and labels
+deliveries. It never changes one.
+
+1. **When the cold arrives.** The first night from today on which the destination's forecast
+   meets IMD's criteria (a one-night watch counts). The delivery should be handed over by
+   nightfall, 18:00 IST, that day.
+2. **How long the trip takes.** The straight-line distance times 1.3 for winding roads, at an
+   average of 30 km/h with hill roads and stops. Chandigarh to Delhi, 239 km, takes about 10 hours.
+3. **When to leave.** Nightfall minus the trip, rounded down to the half hour. For a delivery
+   already on the road, WinterCare estimates the arrival from the time it was picked up.
+
+| State | When |
+| --- | --- |
+| At risk | Even leaving now, it would arrive after nightfall. On the road: it is expected after nightfall. |
+| Tight | Less than 12 hours to spare |
+| Ahead of the cold | 12 hours or more to spare |
+| No cold wave, no forecast | No night in the 7-night forecast meets the criteria, or no forecast is in use |
+
+The admin's Distribution page and each volunteer's **My tasks** list deliveries soonest cold
+first. The admin also sees how many deliveries are racing the cold, and a warning when one may
+arrive late: send it at once, or cancel it and approve a closer donation.
 
 ### Donation check
 
@@ -386,7 +420,7 @@ npm run dev
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pytest      # 337 tests
+.\.venv\Scripts\python.exe -m pytest      # 355 tests
 cd ..\frontend
 npm run lint                              # oxlint, warnings fail the check
 npm run build
@@ -396,7 +430,7 @@ The backend tests cover the engine (cold-wave criteria, priority, matching, the 
 Hinglish parser), every API route and role, the workflow from donation to delivery, concurrent
 approvals, the Lambda handler and its parity with the in-process engine, the Lambda fallback,
 the weather modes, the Warmth Map, the donor journey, the cold-wave watch and its scheduled
-function, and the demo seed. During development, each
+function, delivery deadlines, and the demo seed. During development, each
 feature was also exercised end to end in Microsoft Edge at desktop and phone widths, with
 browser scripts that are not part of this repository.
 
@@ -407,14 +441,14 @@ WinterCare/
 ├── frontend/                React app (JavaScript, JSX)
 │   └── src/
 │       ├── pages/           public pages and the role-based app under /app
-│       ├── components/      ui, weather (radar), warmth (map), appeals, voice, journey, ai
+│       ├── components/      ui, weather (radar), warmth (map), appeals, distribution, voice, journey, ai
 │       ├── hooks/           data loading, speech recognition
 │       └── services/        API calls
 ├── backend/                 FastAPI app
 │   ├── app/
 │   │   ├── ai/              the AI engine: pure Python, standard library only
 │   │   ├── api/             REST routes under /api
-│   │   ├── services/        workflow, inventory, matching, fulfilment, weather, warmth map, journey, watch
+│   │   ├── services/        workflow, inventory, matching, fulfilment, deadlines, weather, warmth map, journey, watch
 │   │   ├── models/          SQLAlchemy models
 │   │   ├── schemas/         Pydantic request and response models
 │   │   ├── core/            settings, security, enums, the city list
@@ -431,6 +465,9 @@ WinterCare/
   repeatable results. The weights are reasoned judgements, not values fitted to data.
 - **Approximate climate data.** City coordinates, elevations and typical January lows are
   approximations kept in the code. WinterCare covers 16 cities in North and North-East India.
+- **Rough road times.** Delivery deadlines assume 1.3 times the straight-line distance at
+  30 km/h. They know nothing of closed passes, snow or traffic, and the roads to Leh usually
+  close in winter.
 - **Voice needs Chrome or Edge and an internet connection.** Typing works everywhere.
 - **Invented demo data.** The people, organizations and the demo forecast are made up. With
   `WEATHER=live`, forecasts are real.
