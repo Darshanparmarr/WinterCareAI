@@ -21,11 +21,12 @@ const sizes = {
 }
 
 /**
- * Button that renders a router <Link> when `to` is given, otherwise a <button>.
- * Variants: primary | dark | secondary | ghost | light. Sizes: sm | md | lg.
+ * Button that renders a router <Link> when `to` is given, a plain <a> for an external `href`,
+ * otherwise a <button>. Variants: primary | dark | secondary | ghost | light. Sizes: sm | md | lg.
  */
 export default function Button({
   to,
+  href,
   variant = 'primary',
   size = 'md',
   type = 'button',
@@ -40,6 +41,14 @@ export default function Button({
       <Link to={to} className={classes} {...props}>
         {children}
       </Link>
+    )
+  }
+
+  if (href) {
+    return (
+      <a href={href} className={classes} {...props}>
+        {children}
+      </a>
     )
   }
 

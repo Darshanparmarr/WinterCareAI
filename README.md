@@ -57,7 +57,7 @@ help, but the help is hard to direct:
 | **AI matching** | Recommends which donation should go to which request. Proposals are ranked and explained, and the matcher can never promise the same item twice. Items that break hygiene or safety rules are held back, with the reason shown. |
 | **Warmth Map** | An SVG map of every city, drawn in the browser: coloured by cold-wave outlook, sized by what is still needed, with lines for delivered, on-the-way and AI-proposed allocations. The public version on the landing page shows city totals only. |
 | **What-if cold snap** | Admins drag a slider to make every night up to 8 °C colder. WinterCare re-reads the cold-wave criteria and shows how the matching order would change. Nothing is saved. |
-| **Cold-wave watch and warmth appeals** | Every evening at 18:00 IST, a second AWS Lambda function on an EventBridge schedule runs AI matching in memory against the forecast. For each city facing a cold wave, it works out what current stock cannot cover and raises an appeal to donors in English and Hindi, on the landing page and the donor dashboard. A donor answers with one click and a prefilled form. The watch never allocates anything. |
+| **Cold-wave watch and warmth appeals** | Every evening at 18:00 IST, a second AWS Lambda function on an EventBridge schedule runs AI matching in memory against the forecast. For each city facing a cold wave, it works out what current stock cannot cover and raises an appeal to donors in English and Hindi, on the landing page and the donor dashboard. A donor answers with one click and a prefilled form, and anyone can forward an appeal on WhatsApp in both languages. The watch never allocates anything. |
 | **Deliver before the cold** | Every delivery on its way gets a deadline: nightfall on the first night its city's forecast meets IMD's criteria. WinterCare works out when it must leave the pickup city, lists deliveries soonest cold first for admins and volunteers, and flags any that would arrive after the cold. |
 | **Bol ke bataiye** ("say it and tell us") | Organizations speak or type a request in Hindi, Hinglish or English. WinterCare drafts the form (items, quantities, people, urgency, city, kind of place) and quotes the words each field came from. |
 | **Donor Warmth Journey** | Donors follow each donation from pledge to delivery: where it went, who it reached, and why WinterCare AI sent it there, including the cold-wave forecast at the time. |
@@ -77,8 +77,8 @@ help, but the help is hard to direct:
 
 | | |
 | --- | --- |
-| ![Tonight's warmth appeals on the landing page: Leh (severe cold wave, 25 pairs of gloves and 5 thermal wear sets missing), Srinagar (cold wave, 30 sleeping bags) and Jaipur (watch, 25 jackets), each in English and Hindi](docs/screenshots/warmth-appeals.png) | ![The admin's cold-wave watch report: three appeals, the cities stock can cover, the cities at risk with no request, the EventBridge schedule and a Run the watch now button](docs/screenshots/cold-wave-watch.png) |
-| **Warmth appeals**: what the cold will find missing, in English and Hindi | **Cold-wave watch** for admins: covered cities, cities with no request, the schedule |
+| ![Tonight's warmth appeals on the landing page: Leh (severe cold wave, 25 pairs of gloves and 5 thermal wear sets missing), Srinagar (cold wave, 30 sleeping bags) and Jaipur (watch, 25 jackets), each in English and Hindi, with Donate warmth and Share on WhatsApp](docs/screenshots/warmth-appeals.png) | ![The admin's cold-wave watch report: three appeals, the cities stock can cover, the cities at risk with no request, the EventBridge schedule, a Run the watch now button and Share on WhatsApp on each appeal](docs/screenshots/cold-wave-watch.png) |
+| **Warmth appeals**: what the cold will find missing, in English and Hindi, ready to share on WhatsApp | **Cold-wave watch** for admins: covered cities, cities with no request, the schedule |
 
 | | |
 | --- | --- |
@@ -114,7 +114,8 @@ on the login page.
    (`donor@wintercare.demo`), press **Donate for Srinagar**: the form opens with the sleeping
    bags Srinagar is missing. Submit it, approve it as admin, then press **Run the watch now** on
    the admin dashboard. Srinagar's appeal closes and the city moves to "Covered by current
-   stock". To run the watch as the scheduled Lambda instead, see
+   stock". **Share on WhatsApp** on any appeal opens WhatsApp with the appeal in English and
+   Hindi and a link to sign up as a donor. To run the watch as the scheduled Lambda instead, see
    [aws/README.md](aws/README.md#the-nightly-cold-wave-watch).
 
 ## How it works
@@ -325,16 +326,17 @@ agreement score, not a statistical probability.
 - **Transparent ranking.** Every factor behind a priority or a match is shown with its points.
   The what-if slider lets an admin see how sensitive the order is to the forecast.
 - **Privacy by role.**
-  - The public map and the warmth appeals show city-level numbers only.
+  - The public map and the warmth appeals show city-level numbers only, and so does the text
+    anyone shares on WhatsApp.
   - The scheduled watch's input, which includes organization names and locations, is served
     only to a caller with `WATCH_TOKEN`, and is switched off without it.
   - Organizations do not see donor names.
   - Donors do not see volunteer names or anyone's contact details.
   - Another user's records are reported as "not found".
-- **Honest labels.** The demo forecast is labelled wherever it appears. If the live forecast
-  fails, the app says it is using typical January lows. The voice panel says that Chrome and
-  Edge send audio to Google or Microsoft for speech recognition, and that WinterCare receives
-  only the text.
+- **Honest labels.** The demo forecast is labelled wherever it appears, including in appeals
+  shared on WhatsApp. If the live forecast fails, the app says it is using typical January lows.
+  The voice panel says that Chrome and Edge send audio to Google or Microsoft for speech
+  recognition, and that WinterCare receives only the text.
 
 ## AWS: two Lambda functions and a nightly schedule
 
@@ -374,6 +376,7 @@ Commands, routes and sample events are in [aws/README.md](aws/README.md).
 | Weather | ₹0 | [Open-Meteo](https://open-meteo.com/): free for non-commercial use, no key, one cached request for all cities. Or the bundled demo scenario, offline. |
 | Speech | ₹0 | the browser's built-in Web Speech API (Chrome, Edge). Typing works in any browser. |
 | Map | ₹0 | drawn in SVG from latitude and longitude, with no map tiles or geocoding API |
+| Sharing | ₹0 | a `wa.me` link: WhatsApp opens with the appeal ready to send, with no API or key |
 | AWS | ₹0 | AWS SAM CLI and the Lambda runtime image run locally in Docker, with no AWS account. The nightly schedule is defined in the template; locally the function is invoked by hand. |
 | Database | ₹0 | SQLite, a single file |
 | Fonts, icons | ₹0 | Fraunces (SIL Open Font License, self-hosted) and Lucide (ISC License) |

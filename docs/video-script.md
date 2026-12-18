@@ -163,7 +163,8 @@ steps.
 2. Harpreet's window: open the **Dashboard** and reload. **Tonight's warmth appeals** now says
    "nightly schedule · AWS Lambda (SAM local)". Rest the pointer on Srinagar's Hindi line.
 3. Click **Donate for Srinagar**. The form opens with the sleeping bags already in it. Point at
-   "Answering the Srinagar appeal", then close the form without submitting.
+   "Answering the Srinagar appeal", then close the form without submitting. (Each card also has
+   **Share on WhatsApp**; leave it on screen, there is no need to click it.)
 
 **Say:**
 > And WinterCare doesn't wait to be asked. Every evening at six, a second AWS Lambda function
@@ -196,8 +197,8 @@ watch. Here I run it from the dashboard." in place of the second and third sente
   > WinterCare AI is a winter relief platform for North India. It reads the forecast with IMD's
   > cold-wave criteria, ranks relief requests, and recommends explained donation-to-request
   > matches that an administrator approves, each with a deadline to arrive before the cold.
-  > Every evening a scheduled watch raises appeals to donors, in English and Hindi, for whatever
-  > the cities in the cold's path will still be missing. It also takes requests spoken in Hindi,
+  > Every evening a scheduled watch raises appeals to donors, in English and Hindi and ready to
+  > share on WhatsApp, for whatever the cities in the cold's path will still be missing. It also takes requests spoken in Hindi,
   > Hinglish or English, and shows donors where their donation went. The AI engine also runs as AWS Lambda functions with AWS SAM (locally),
   > including the nightly watch on an EventBridge schedule. Built for ₹0. The demo forecast in
   > this video is invented and is labelled as such in the app.

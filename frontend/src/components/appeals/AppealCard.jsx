@@ -1,6 +1,8 @@
-import { Users } from 'lucide-react'
+import { MessageCircle, Users } from 'lucide-react'
+import { appealShareText, whatsAppLink } from '../../utils/appeals'
 import { cn } from '../../utils/cn'
 import { formatTemp } from '../../utils/coldwave'
+import Button from '../ui/Button'
 import Card from '../ui/Card'
 import ColdWaveBadge from '../weather/ColdWaveBadge'
 
@@ -30,9 +32,10 @@ function CoverageBar({ covered, needed }) {
 
 /**
  * One city's warmth appeal from the cold-wave watch: the cold coming, what is still missing,
- * and the appeal in English and Hindi. `action` is an optional call to action (donors).
+ * and the appeal in English and Hindi. `action` is an optional call to action (donors). Anyone
+ * can forward the appeal on WhatsApp; `demo` marks the forwarded text as a demo forecast.
  */
-export default function AppealCard({ appeal, action, className }) {
+export default function AppealCard({ appeal, action, demo = false, className }) {
   const outlook = {
     level: appeal.level,
     spell: { start: appeal.starts, end: appeal.ends },
@@ -86,7 +89,21 @@ export default function AppealCard({ appeal, action, className }) {
           {appeal.message_hi}
         </p>
       </div>
-      {action && <div className="mt-auto pt-5">{action}</div>}
+      <div className="mt-auto flex flex-col gap-2 pt-5">
+        {action}
+        <Button
+          href={whatsAppLink(appealShareText(appeal, { demo }))}
+          target="_blank"
+          rel="noopener noreferrer"
+          variant="ghost"
+          size="sm"
+          className="w-full"
+          aria-label={`Share the ${appeal.city} appeal on WhatsApp (opens in a new tab)`}
+        >
+          <MessageCircle className="size-4 text-emerald-700" aria-hidden="true" />
+          Share on WhatsApp
+        </Button>
+      </div>
     </Card>
   )
 }

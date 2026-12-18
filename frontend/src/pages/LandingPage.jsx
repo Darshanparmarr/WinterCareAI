@@ -264,7 +264,7 @@ function AppealsSection() {
         </p>
       </div>
       <div className="mt-10">
-        <AppealGrid appeals={data.appeals} actionFor={action} />
+        <AppealGrid appeals={data.appeals} actionFor={action} forecastSource={data.forecast_source} />
       </div>
     </section>
   )

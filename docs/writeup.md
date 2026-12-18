@@ -23,7 +23,8 @@ WinterCare AI connects donors, relief organizations, volunteers and administrato
   item is ever allocated twice.
 - **Cold-wave watch and warmth appeals:** every evening, a scheduled job works out what each
   city in the cold's path will still be missing, and asks donors for it in English and Hindi.
-  One click opens a donation form already filled in.
+  One click opens a donation form already filled in, and anyone can forward an appeal on
+  WhatsApp.
 - **Deliver before the cold:** every delivery gets a deadline, nightfall on the night the cold
   reaches its city. Admins and volunteers see deliveries soonest cold first, with when each must
   leave, and any that would arrive too late are flagged.

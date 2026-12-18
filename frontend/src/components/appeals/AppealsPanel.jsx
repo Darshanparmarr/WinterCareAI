@@ -22,12 +22,15 @@ function forecastTag(source) {
   return source && SOURCE_LABELS[source] ? <SourceTag outlook={{ source, source_label: SOURCE_LABELS[source] }} /> : null
 }
 
-/** Cards for tonight's appeals. `actionFor(appeal)` adds a call to action to each. */
-export function AppealGrid({ appeals, actionFor }) {
+/**
+ * Cards for tonight's appeals. `actionFor(appeal)` adds a call to action to each;
+ * `forecastSource` marks shared appeals as a demo when the forecast is the demo scenario.
+ */
+export function AppealGrid({ appeals, actionFor, forecastSource }) {
   return (
     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {appeals.map((appeal) => (
-        <AppealCard key={appeal.city} appeal={appeal} action={actionFor?.(appeal)} />
+        <AppealCard key={appeal.city} appeal={appeal} action={actionFor?.(appeal)} demo={forecastSource === 'demo'} />
       ))}
     </ul>
   )
@@ -159,6 +162,7 @@ export default function AppealsPanel({ isAdmin = false, isDonor = false }) {
         <div className="mt-5">
           <AppealGrid
             appeals={data.appeals}
+            forecastSource={data.forecast_source}
             actionFor={
               isDonor
                 ? (appeal) => (
