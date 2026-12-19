@@ -60,4 +60,5 @@ Honest notes: the demo forecast, people and organizations are invented, and the 
 demo forecast wherever it appears. The project runs locally and is not deployed.
 
 **Code:** https://github.com/Darshanparmarr/WinterCareAI
-**Demo video:** (add the YouTube link)
+
+**Demo video (2:53):** https://youtu.be/88AYwkbIh6Y

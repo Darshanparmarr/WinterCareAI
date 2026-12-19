@@ -14,7 +14,7 @@ allocation, and a volunteer carries it.
 Built solo for **Winter Hacks 2026** (17–20 December 2026). It costs **₹0** to run: there are
 no paid APIs and no cloud bill, and the AWS part runs locally with AWS SAM.
 
-<!-- TODO before submission: add the YouTube demo link here. -->
+**Watch the demo (2:53):** [youtu.be/88AYwkbIh6Y](https://youtu.be/88AYwkbIh6Y)
 
 ![The Warmth Map on the admin dashboard: cities coloured by cold-wave outlook and sized by need, with lines for delivered, on-the-way and AI-proposed allocations](docs/screenshots/admin-warmth-map.png)
 
