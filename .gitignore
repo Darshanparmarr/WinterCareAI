@@ -33,6 +33,11 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+.claude/
 
 # --- AWS SAM staged Lambda source (aws/stage_engine.py) ---
 aws/.build/
+
+# --- Working notes (kept locally, not published) ---
+# The demo video's recording script; the video itself is linked in README.md.
+docs/video-script.md
